@@ -39,7 +39,36 @@ CREATE TABLE complaints (
     CHECK (status IN ('open', 'in_progress', 'resolved')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE TABLE notices (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  created_by BIGINT NOT NULL REFERENCES residents(id),
+  title TEXT NOT NULL,
+  message TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 
+CREATE TABLE expenses (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  added_by BIGINT NOT NULL REFERENCES residents(id),
+  title TEXT NOT NULL,
+  amount NUMERIC(10,2) NOT NULL CHECK (amount > 0),
+  expense_date DATE NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA extensions;
+
+CREATE TABLE rule_chunks (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  document_name TEXT NOT NULL,
+  page_number INT CHECK (page_number > 0),
+  content TEXT NOT NULL,
+  embedding extensions.vector(768) NOT NULL
+);
+
+ALTER TABLE notices ENABLE ROW LEVEL SECURITY;
+ALTER TABLE expenses ENABLE ROW LEVEL SECURITY;
+ALTER TABLE rule_chunks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE residents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE flats ENABLE ROW LEVEL SECURITY;
 ALTER TABLE bills ENABLE ROW LEVEL SECURITY;
