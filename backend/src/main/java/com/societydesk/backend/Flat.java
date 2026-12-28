@@ -17,7 +17,12 @@ public class Flat {
     private String flatNumber;
 
     private Long residentId;
-
+    protected Flat() {
+    }
+    public Flat(String flatNumber, Long residentId) {
+        this.flatNumber = flatNumber;
+        this.residentId = residentId;
+    }
     public Long getId() { return id; }
     public String getFlatNumber() { return flatNumber; }
     public Long getResidentId() { return residentId; }
