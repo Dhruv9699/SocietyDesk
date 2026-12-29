@@ -20,6 +20,38 @@ const statusColor: Record<BillStatus, string> = {
   Unpaid: 'text-text',
 }
 
+// The same table is used two times: for unpaid bills and for paid bills.
+function BillsTable({ bills }: { bills: Bill[] }) {
+  return (
+    <div className="mt-3 overflow-x-auto rounded-card bg-surface">
+      <table className="w-full table-fixed text-left whitespace-nowrap max-sm:min-w-xl">
+        <thead>
+          <tr className="border-b border-line text-muted">
+            <th scope="col" className="px-5 py-3 font-semibold">Flat</th>
+            <th scope="col" className="px-5 py-3 font-semibold">Status</th>
+            <th scope="col" className="px-5 py-3 text-right font-semibold">Amount</th>
+            <th scope="col" className="px-5 py-3 text-right font-semibold">Paid</th>
+            <th scope="col" className="px-5 py-3 font-semibold">Due date</th>
+          </tr>
+        </thead>
+        <tbody>
+          {bills.map((bill) => (
+            <tr key={bill.id} className="border-b border-line last:border-0">
+              <td className="px-5 py-3 font-semibold">{bill.flatNumber}</td>
+              <td className={`px-5 py-3 font-semibold ${statusColor[billStatus(bill)]}`}>
+                {billStatus(bill)}
+              </td>
+              <td className="px-5 py-3 text-right tabular-nums">{formatMoney(bill.amount)}</td>
+              <td className="px-5 py-3 text-right tabular-nums">{formatMoney(bill.paidAmount)}</td>
+              <td className="px-5 py-3">{formatDate(bill.dueDate)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 function BillsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
   const [bills, setBills] = useState<Bill[]>([])
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'failed'>('loading')
@@ -89,6 +121,10 @@ function BillsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
   const monthBills = bills
     .filter((bill) => bill.billMonth === currentMonth)
     .sort((a, b) => a.flatNumber.localeCompare(b.flatNumber, undefined, { numeric: true }))
+
+  // filter() makes a new list, so each bill goes into exactly one of these two.
+  const unpaidBills = monthBills.filter((bill) => billStatus(bill) !== 'Paid')
+  const paidBills = monthBills.filter((bill) => billStatus(bill) === 'Paid')
 
   const total = monthBills.reduce((sum, bill) => sum + bill.amount, 0)
   const collected = monthBills.reduce((sum, bill) => sum + bill.paidAmount, 0)
@@ -163,32 +199,23 @@ function BillsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
               </div>
             </div>
 
-            <div className="mt-6 overflow-x-auto rounded-card bg-surface">
-              <table className="w-full text-left whitespace-nowrap">
-                <thead>
-                  <tr className="border-b border-line text-muted">
-                    <th scope="col" className="px-5 py-3 font-semibold">Flat</th>
-                    <th scope="col" className="px-5 py-3 font-semibold">Status</th>
-                    <th scope="col" className="px-5 py-3 text-right font-semibold">Amount</th>
-                    <th scope="col" className="px-5 py-3 text-right font-semibold">Paid</th>
-                    <th scope="col" className="px-5 py-3 font-semibold">Due date</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {monthBills.map((bill) => (
-                    <tr key={bill.id} className="border-b border-line last:border-0">
-                      <td className="px-5 py-3 font-semibold">{bill.flatNumber}</td>
-                      <td className={`px-5 py-3 font-semibold ${statusColor[billStatus(bill)]}`}>
-                        {billStatus(bill)}
-                      </td>
-                      <td className="px-5 py-3 text-right tabular-nums">{formatMoney(bill.amount)}</td>
-                      <td className="px-5 py-3 text-right tabular-nums">{formatMoney(bill.paidAmount)}</td>
-                      <td className="px-5 py-3">{formatDate(bill.dueDate)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <section className="mt-10">
+              <h2 className="text-2xl font-semibold">Not paid ({unpaidBills.length})</h2>
+              {unpaidBills.length === 0 ? (
+                <p className="mt-3 rounded-card bg-surface p-5">Every flat has paid for this month.</p>
+              ) : (
+                <BillsTable bills={unpaidBills} />
+              )}
+            </section>
+
+            <section className="mt-10">
+              <h2 className="text-2xl font-semibold">Paid ({paidBills.length})</h2>
+              {paidBills.length === 0 ? (
+                <p className="mt-3 rounded-card bg-surface p-5">No flat has paid for this month yet.</p>
+              ) : (
+                <BillsTable bills={paidBills} />
+              )}
+            </section>
           </>
         )}
       </main>
