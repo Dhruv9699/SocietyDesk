@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ApiError, createFlat, getFlats, getResidents } from '../api.ts'
-import type { Flat, Resident } from '../api.ts'
+import { ApiError, createFlat, getBills, getFlats, getResidents } from '../api.ts'
+import type { Bill, Flat, Resident } from '../api.ts'
+import { billStatus, formatMoney } from '../bills.ts'
 import Building from '../components/Building.tsx'
+import Header from '../components/Header.tsx'
+import type { Page } from '../components/Header.tsx'
 import Panel from '../components/Panel.tsx'
 
 type Filter = 'all' | 'occupied' | 'empty'
@@ -12,10 +15,11 @@ const fieldClass =
 const buttonClass =
   'min-h-11 rounded-card bg-primary px-5 font-semibold text-background hover:bg-primary-dark disabled:opacity-60'
 
-function FlatsPage() {
+function FlatsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
   // Data from the backend
   const [flats, setFlats] = useState<Flat[]>([])
   const [residents, setResidents] = useState<Resident[]>([])
+  const [bills, setBills] = useState<Bill[]>([])
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'failed'>('loading')
 
   // What the user is looking at
@@ -32,10 +36,11 @@ function FlatsPage() {
   const [formError, setFormError] = useState('')
 
   function loadData() {
-    Promise.all([getFlats(), getResidents()])
-      .then(([flatList, residentList]) => {
+    Promise.all([getFlats(), getResidents(), getBills()])
+      .then(([flatList, residentList, billList]) => {
         setFlats(flatList)
         setResidents(residentList)
+        setBills(billList)
         setLoadState('ready')
       })
       .catch(() => setLoadState('failed'))
@@ -109,6 +114,15 @@ function FlatsPage() {
     { value: 'empty', label: 'Empty', count: flats.length - occupiedCount },
   ]
 
+  const overdueFlatIds = new Set(
+    bills.filter((bill) => billStatus(bill) === 'Overdue').map((bill) => bill.flatId),
+  )
+
+  // All the money that the selected flat still has to pay.
+  const pending = bills
+    .filter((bill) => bill.flatId === selected?.id)
+    .reduce((sum, bill) => sum + Math.max(0, bill.amount - bill.paidAmount), 0)
+
   const selectedResident = selected ? residentOf(selected) : undefined
 
   return (
@@ -118,12 +132,12 @@ function FlatsPage() {
       <div className="skyline" />
       <div className="ground" />
 
-      <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-5 py-5">
-        <p className="text-xl font-semibold">SocietyDesk</p>
-        <button type="button" onClick={() => setAdding(true)} className={buttonClass}>
-          Add flat
-        </button>
-      </header>
+      <Header
+        page="flats"
+        onNavigate={onNavigate}
+        actionLabel="Add flat"
+        onAction={() => setAdding(true)}
+      />
 
       <main className="mx-auto grid w-full max-w-6xl flex-1 gap-10 px-5 pt-6 lg:grid-cols-[22rem_1fr]">
         <div className="lg:pt-16">
@@ -131,7 +145,7 @@ function FlatsPage() {
             See your whole society at once
           </h1>
           <p className="mt-4 text-lg text-muted">
-            A lit window means someone lives there. Click any window for details.
+            A yellow window means someone lives there. A red window has an overdue bill.
           </p>
 
           {loadState === 'ready' && (
@@ -192,7 +206,7 @@ function FlatsPage() {
 
           {loadState === 'ready' && flats.length > 0 && view === 'building' && (
             <div className="pb-8">
-              <Building flats={sortedFlats} matches={matches} onSelect={setSelected} />
+              <Building flats={sortedFlats} overdueFlatIds={overdueFlatIds} matches={matches} onSelect={setSelected} />
             </div>
           )}
 
@@ -242,6 +256,11 @@ function FlatsPage() {
           ) : (
             <p className="mt-8 text-lg">This flat is empty.</p>
           )}
+
+          <p className="mt-8 text-muted">Pending bills</p>
+          <p className={`text-xl font-semibold ${overdueFlatIds.has(selected.id) ? 'text-danger' : ''}`}>
+            {pending === 0 ? 'Nothing to pay' : formatMoney(pending)}
+          </p>
         </Panel>
       )}
 

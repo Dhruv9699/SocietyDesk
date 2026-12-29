@@ -159,6 +159,11 @@ button:not(:disabled) {
   animation: light-up 0.6s ease-out both;
 }
 
+/* A red window: this flat has a bill past its due date. */
+.light-overdue {
+  background: radial-gradient(circle at 50% 20%, #ffb3a6, #e2493c 55%, #a82a2a);
+}
+
 /* The bars of the window. */
 .window::after {
   content: '';
@@ -214,6 +219,11 @@ button:not(:disabled) {
 
 .panel::backdrop {
   background: rgb(5 9 22 / 60%);
+}
+
+/* The collected money bar on the bills page. */
+.bar {
+  transition: width 0.6s ease-out;
 }
 
 @keyframes light-up {

@@ -45,3 +45,26 @@ export function createFlat(flatNumber: string, residentId: number | null) {
     body: JSON.stringify({ flatNumber, residentId }),
   })
 }
+
+export type Bill = {
+  id: number
+  flatId: number
+  flatNumber: string
+  billMonth: string // the first day of the month, like "2027-01-01"
+  amount: number
+  paidAmount: number
+  dueDate: string
+}
+
+export function getBills() {
+  return request<Bill[]>('/bills')
+}
+
+// month looks like "2027-01"
+export function createBills(month: string, amount: number, dueDate: string) {
+  return request<{ created: number }>('/bills', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ month, amount, dueDate }),
+  })
+}

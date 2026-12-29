@@ -2,6 +2,7 @@ import type { Flat } from '../api.ts'
 
 type Props = {
   flats: Flat[]
+  overdueFlatIds: Set<number>
   matches: (flat: Flat) => boolean
   onSelect: (flat: Flat) => void
 }
@@ -11,7 +12,7 @@ function floorOf(flatNumber: string) {
   return /^\d{3,4}$/.test(flatNumber) ? flatNumber.slice(0, -2) : 'Other'
 }
 
-function Building({ flats, matches, onSelect }: Props) {
+function Building({ flats, overdueFlatIds, matches, onSelect }: Props) {
   // Group the flats by floor: { '1': [101], '2': [205], ... }
   const floors: Record<string, Flat[]> = {}
   for (const flat of flats) {
@@ -28,8 +29,9 @@ function Building({ flats, matches, onSelect }: Props) {
   const widest = Math.max(...Object.values(floors).map((list) => list.length))
   const columns = Math.min(5, Math.max(3, widest))
 
-  // Each occupied flat waits for its turn to light up.
-  const occupied = flats.filter((flat) => flat.residentId !== null)
+  // Occupied flats are yellow and flats with an overdue bill are red.
+  // Each of them waits for its turn to light up.
+  const lit = flats.filter((flat) => flat.residentId !== null || overdueFlatIds.has(flat.id))
 
   return (
     <section aria-label="Building" className="building mx-auto w-full" style={{ maxWidth: columns * 108 + 70 }}>
@@ -52,13 +54,13 @@ function Building({ flats, matches, onSelect }: Props) {
                   key={flat.id}
                   type="button"
                   onClick={() => onSelect(flat)}
-                  aria-label={`Flat ${flat.flatNumber}, ${flat.residentId === null ? 'empty' : 'occupied'}`}
+                  aria-label={`Flat ${flat.flatNumber}, ${flat.residentId === null ? 'empty' : 'occupied'}${overdueFlatIds.has(flat.id) ? ', bill overdue' : ''}`}
                   className={`window ${matches(flat) ? '' : 'window-dim'}`}
                 >
-                  {flat.residentId !== null && (
+                  {lit.includes(flat) && (
                     <span
-                      className="light"
-                      style={{ animationDelay: `${occupied.indexOf(flat) * 250 + 900}ms` }}
+                      className={`light ${overdueFlatIds.has(flat.id) ? 'light-overdue' : ''}`}
+                      style={{ animationDelay: `${lit.indexOf(flat) * 250 + 900}ms` }}
                     />
                   )}
                   <span className="window-number">{flat.flatNumber}</span>
