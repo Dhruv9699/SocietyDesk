@@ -2,22 +2,34 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError, createFlat, getFlats, getResidents } from '../api.ts'
 import type { Flat, Resident } from '../api.ts'
+import Building from '../components/Building.tsx'
+import Panel from '../components/Panel.tsx'
+
+type Filter = 'all' | 'occupied' | 'empty'
 
 const fieldClass =
-  'mt-1 block min-h-11 w-full rounded-card border border-field bg-surface px-3'
+  'mt-1 block min-h-11 w-full rounded-card border border-field bg-background px-3'
 const buttonClass =
-  'min-h-11 rounded-card bg-primary px-4 font-semibold text-white hover:bg-primary-dark disabled:opacity-60'
+  'min-h-11 rounded-card bg-primary px-5 font-semibold text-background hover:bg-primary-dark disabled:opacity-60'
 
 function FlatsPage() {
+  // Data from the backend
   const [flats, setFlats] = useState<Flat[]>([])
   const [residents, setResidents] = useState<Resident[]>([])
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'failed'>('loading')
 
+  // What the user is looking at
+  const [view, setView] = useState<'building' | 'list'>('building')
+  const [filter, setFilter] = useState<Filter>('all')
+  const [search, setSearch] = useState('')
+  const [selected, setSelected] = useState<Flat | null>(null)
+  const [adding, setAdding] = useState(false)
+
+  // The "Add flat" form
   const [flatNumber, setFlatNumber] = useState('')
   const [residentId, setResidentId] = useState('')
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState('')
-  const [savedMessage, setSavedMessage] = useState('')
 
   function loadData() {
     Promise.all([getFlats(), getResidents()])
@@ -39,10 +51,14 @@ function FlatsPage() {
     loadData()
   }
 
+  function closeForm() {
+    setAdding(false)
+    setFormError('')
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault() // stop the browser from reloading the page
     setFormError('')
-    setSavedMessage('')
 
     const number = flatNumber.trim()
     if (number === '') {
@@ -56,7 +72,7 @@ function FlatsPage() {
       setFlats((current) => [...current, newFlat])
       setFlatNumber('')
       setResidentId('')
-      setSavedMessage(`Flat ${newFlat.flatNumber} added.`)
+      closeForm()
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         setFormError(`Flat ${number} already exists. Use a different number.`)
@@ -68,42 +84,171 @@ function FlatsPage() {
     }
   }
 
-  function residentName(id: number | null) {
-    if (id === null) return 'No resident'
-    return residents.find((resident) => resident.id === id)?.name ?? 'Unknown resident'
+  function residentOf(flat: Flat) {
+    return residents.find((resident) => resident.id === flat.residentId)
+  }
+
+  // True when a flat fits both the filter and the search text.
+  function matches(flat: Flat) {
+    if (filter === 'occupied' && flat.residentId === null) return false
+    if (filter === 'empty' && flat.residentId !== null) return false
+    const text = `${flat.flatNumber} ${residentOf(flat)?.name ?? ''}`.toLowerCase()
+    return text.includes(search.trim().toLowerCase())
   }
 
   // numeric: true puts A-2 before A-10.
   const sortedFlats = [...flats].sort((a, b) =>
     a.flatNumber.localeCompare(b.flatNumber, undefined, { numeric: true }),
   )
+  const visibleFlats = sortedFlats.filter(matches)
+  const occupiedCount = flats.filter((flat) => flat.residentId !== null).length
+
+  const filters: { value: Filter; label: string; count: number }[] = [
+    { value: 'all', label: 'All', count: flats.length },
+    { value: 'occupied', label: 'Occupied', count: occupiedCount },
+    { value: 'empty', label: 'Empty', count: flats.length - occupiedCount },
+  ]
+
+  const selectedResident = selected ? residentOf(selected) : undefined
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
-      <h1 className="text-2xl font-semibold">Flats</h1>
+    <div className="scene flex min-h-dvh flex-col">
+      <div className="stars" />
+      <div className="moon" />
+      <div className="skyline" />
+      <div className="ground" />
 
-      {loadState === 'loading' && <p className="mt-6 text-muted">Loading flats...</p>}
+      <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-5 py-5">
+        <p className="text-xl font-semibold">SocietyDesk</p>
+        <button type="button" onClick={() => setAdding(true)} className={buttonClass}>
+          Add flat
+        </button>
+      </header>
 
-      {loadState === 'failed' && (
-        <div role="alert" className="mt-6 rounded-card border border-danger bg-surface p-4">
-          <p className="font-semibold text-danger">Could not load flats</p>
-          <p className="mt-1">Check that the backend is running on port 8080, then try again.</p>
-          <button type="button" onClick={retry} className={`mt-4 ${buttonClass}`}>
-            Try again
-          </button>
+      <main className="mx-auto grid w-full max-w-6xl flex-1 gap-10 px-5 pt-6 lg:grid-cols-[22rem_1fr]">
+        <div className="lg:pt-16">
+          <h1 className="text-5xl leading-tight font-semibold text-balance">
+            See your whole society at once
+          </h1>
+          <p className="mt-4 text-lg text-muted">
+            A lit window means someone lives there. Click any window for details.
+          </p>
+
+          {loadState === 'ready' && (
+            <>
+              <label className="mt-8 block">
+                Search by flat or name
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  className={fieldClass}
+                />
+              </label>
+
+              <div className="mt-4 flex flex-wrap gap-2">
+                {filters.map((item) => (
+                  <button
+                    key={item.value}
+                    type="button"
+                    onClick={() => setFilter(item.value)}
+                    aria-pressed={filter === item.value}
+                    className="min-h-11 rounded-card border border-field bg-background px-4 aria-pressed:border-text aria-pressed:bg-text aria-pressed:font-semibold aria-pressed:text-background"
+                  >
+                    {item.label} {item.count}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setView(view === 'building' ? 'list' : 'building')}
+                className="mt-4 min-h-11 underline underline-offset-4 hover:text-primary"
+              >
+                {view === 'building' ? 'Show as a list' : 'Show the building'}
+              </button>
+            </>
+          )}
         </div>
+
+        <div className="flex flex-col justify-end">
+          {loadState === 'loading' && <p className="mb-24 text-center">Loading flats...</p>}
+
+          {loadState === 'failed' && (
+            <div role="alert" className="mb-24 rounded-card bg-surface p-6">
+              <p className="font-semibold text-danger">Could not load flats</p>
+              <p className="mt-1">Check that the backend is running on port 8080, then try again.</p>
+              <button type="button" onClick={retry} className={`mt-4 ${buttonClass}`}>
+                Try again
+              </button>
+            </div>
+          )}
+
+          {loadState === 'ready' && flats.length === 0 && (
+            <p className="mb-24 rounded-card bg-surface p-6">
+              No flats yet. Add the first one with the "Add flat" button.
+            </p>
+          )}
+
+          {loadState === 'ready' && flats.length > 0 && view === 'building' && (
+            <div className="pb-8">
+              <Building flats={sortedFlats} matches={matches} onSelect={setSelected} />
+            </div>
+          )}
+
+          {loadState === 'ready' && flats.length > 0 && view === 'list' && (
+            <div className="mb-24 self-stretch rounded-card bg-surface lg:mb-auto lg:mt-16">
+              <table className="w-full text-left">
+                <thead>
+                  <tr className="border-b border-line text-muted">
+                    <th scope="col" className="px-5 py-3 font-semibold">Flat</th>
+                    <th scope="col" className="px-5 py-3 font-semibold">Resident</th>
+                    <th scope="col" className="px-5 py-3 font-semibold">Phone</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleFlats.map((flat) => (
+                    <tr key={flat.id} className="border-b border-line last:border-0">
+                      <td className="px-5 py-3 font-semibold wrap-anywhere">{flat.flatNumber}</td>
+                      <td className="px-5 py-3 wrap-anywhere">{residentOf(flat)?.name ?? 'Empty'}</td>
+                      <td className="px-5 py-3 text-muted">{residentOf(flat)?.phone ?? ''}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {visibleFlats.length === 0 && <p className="p-5">No flat matches your search.</p>}
+            </div>
+          )}
+        </div>
+      </main>
+
+      {selected && (
+        <Panel title={`Flat ${selected.flatNumber}`} onClose={() => setSelected(null)}>
+          {selectedResident ? (
+            <dl className="mt-8 space-y-5">
+              <div>
+                <dt className="text-muted">Resident</dt>
+                <dd className="text-xl font-semibold">{selectedResident.name}</dd>
+              </div>
+              <div>
+                <dt className="text-muted">Phone</dt>
+                <dd className="text-xl">
+                  <a href={`tel:${selectedResident.phone}`} className="underline underline-offset-4">
+                    {selectedResident.phone}
+                  </a>
+                </dd>
+              </div>
+            </dl>
+          ) : (
+            <p className="mt-8 text-lg">This flat is empty.</p>
+          )}
+        </Panel>
       )}
 
-      {loadState === 'ready' && (
-        <div className="mt-6 grid items-start gap-6 md:grid-cols-[18rem_1fr]">
-          <form
-            onSubmit={handleSubmit}
-            noValidate
-            className="rounded-card border border-line bg-surface p-4"
-          >
-            <h2 className="text-lg font-semibold">Add a flat</h2>
-
-            <label className="mt-4 block">
+      {adding && (
+        <Panel title="Add flat" onClose={closeForm}>
+          <form onSubmit={handleSubmit} noValidate className="mt-8">
+            <label className="block">
               Flat number
               <input
                 value={flatNumber}
@@ -115,7 +260,7 @@ function FlatsPage() {
               />
             </label>
 
-            <label className="mt-4 block">
+            <label className="mt-5 block">
               Resident (optional)
               <select
                 value={residentId}
@@ -131,47 +276,17 @@ function FlatsPage() {
               </select>
             </label>
 
-            <p id="form-error" role="alert" className="mt-3 text-danger empty:hidden">
+            <p id="form-error" role="alert" className="mt-4 text-danger empty:hidden">
               {formError}
             </p>
-            <p role="status" className="mt-3 text-success empty:hidden">
-              {savedMessage}
-            </p>
 
-            <button type="submit" disabled={saving} className={`mt-4 w-full ${buttonClass}`}>
+            <button type="submit" disabled={saving} className={`mt-6 w-full ${buttonClass}`}>
               {saving ? 'Adding...' : 'Add flat'}
             </button>
           </form>
-
-          {sortedFlats.length === 0 ? (
-            <p className="rounded-card border border-line bg-surface p-4 text-muted">
-              No flats yet. Add the first one using the form.
-            </p>
-          ) : (
-            <div className="rounded-card border border-line bg-surface">
-              <table className="w-full text-left">
-                <thead>
-                  <tr className="border-b border-line text-muted">
-                    <th scope="col" className="px-4 py-3 font-semibold">Flat</th>
-                    <th scope="col" className="px-4 py-3 font-semibold">Resident</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sortedFlats.map((flat) => (
-                    <tr key={flat.id} className="border-b border-line last:border-0">
-                      <td className="px-4 py-3 font-semibold wrap-anywhere">{flat.flatNumber}</td>
-                      <td className={`px-4 py-3 wrap-anywhere ${flat.residentId === null ? 'text-muted' : ''}`}>
-                        {residentName(flat.residentId)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+        </Panel>
       )}
-    </main>
+    </div>
   )
 }
 
