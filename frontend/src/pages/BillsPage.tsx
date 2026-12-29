@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ApiError, createBills, getBills } from '../api.ts'
-import type { Bill } from '../api.ts'
+import { ApiError, createBills, createPayment, getBills } from '../api.ts'
+import type { Bill, PaymentMethod } from '../api.ts'
 import { billStatus, formatDate, formatMoney, formatMonth } from '../bills.ts'
 import type { BillStatus } from '../bills.ts'
 import Header from '../components/Header.tsx'
 import type { Page } from '../components/Header.tsx'
 import Panel from '../components/Panel.tsx'
+import SkyButton from '../components/SkyButton.tsx'
 
 const fieldClass =
   'mt-1 block min-h-11 w-full rounded-card border border-field bg-background px-3'
@@ -21,10 +22,11 @@ const statusColor: Record<BillStatus, string> = {
 }
 
 // The same table is used two times: for unpaid bills and for paid bills.
-function BillsTable({ bills }: { bills: Bill[] }) {
+// Only the unpaid table gets onPay, so only its rows have a button.
+function BillsTable({ bills, onPay }: { bills: Bill[]; onPay?: (bill: Bill) => void }) {
   return (
     <div className="mt-3 overflow-x-auto rounded-card bg-surface">
-      <table className="w-full table-fixed text-left whitespace-nowrap max-sm:min-w-xl">
+      <table className="w-full table-fixed text-left whitespace-nowrap max-sm:min-w-3xl">
         <thead>
           <tr className="border-b border-line text-muted">
             <th scope="col" className="px-5 py-3 font-semibold">Flat</th>
@@ -32,6 +34,7 @@ function BillsTable({ bills }: { bills: Bill[] }) {
             <th scope="col" className="px-5 py-3 text-right font-semibold">Amount</th>
             <th scope="col" className="px-5 py-3 text-right font-semibold">Paid</th>
             <th scope="col" className="px-5 py-3 font-semibold">Due date</th>
+            {onPay && <th scope="col" className="px-5 py-3 font-semibold">Payment</th>}
           </tr>
         </thead>
         <tbody>
@@ -44,6 +47,18 @@ function BillsTable({ bills }: { bills: Bill[] }) {
               <td className="px-5 py-3 text-right tabular-nums">{formatMoney(bill.amount)}</td>
               <td className="px-5 py-3 text-right tabular-nums">{formatMoney(bill.paidAmount)}</td>
               <td className="px-5 py-3">{formatDate(bill.dueDate)}</td>
+              {onPay && (
+                <td className="px-5 py-1">
+                  <button
+                    type="button"
+                    onClick={() => onPay(bill)}
+                    aria-label={`Record payment for flat ${bill.flatNumber}`}
+                    className="min-h-11 font-semibold text-primary underline underline-offset-4 hover:text-text"
+                  >
+                    Record
+                  </button>
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
@@ -65,6 +80,11 @@ function BillsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
   const [dueDate, setDueDate] = useState('')
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState('')
+
+  // The "Record payment" form
+  const [payingBill, setPayingBill] = useState<Bill | null>(null)
+  const [payAmount, setPayAmount] = useState('')
+  const [method, setMethod] = useState<PaymentMethod>('upi')
 
   function loadBills() {
     return getBills()
@@ -115,6 +135,46 @@ function BillsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
     }
   }
 
+  function openPayment(bill: Bill) {
+    setPayingBill(bill)
+    setPayAmount(String(bill.amount - bill.paidAmount)) // most people pay the full amount
+    setFormError('')
+    setMessage('')
+  }
+
+  function closePayment() {
+    setPayingBill(null)
+    setFormError('')
+  }
+
+  async function handlePayment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!payingBill) return
+    setFormError('')
+
+    const value = Number(payAmount)
+    if (!(value >= 1)) {
+      setFormError('Enter an amount of at least 1.')
+      return
+    }
+
+    setSaving(true)
+    try {
+      await createPayment(payingBill.id, value, method)
+      await loadBills()
+      setMessage(`${formatMoney(value)} recorded for flat ${payingBill.flatNumber}.`)
+      closePayment()
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        setFormError('This is more than the pending amount. Check the number.')
+      } else {
+        setFormError('Could not save the payment. Check that the backend is running, then try again.')
+      }
+    } finally {
+      setSaving(false)
+    }
+  }
+
   // The backend sends the newest month first. A Set removes the repeated months.
   const months = [...new Set(bills.map((bill) => bill.billMonth))]
   const currentMonth = chosenMonth || months[0]
@@ -133,6 +193,7 @@ function BillsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
   return (
     <div className="scene flex min-h-dvh flex-col">
       <div className="stars" />
+      <SkyButton />
       <div className="skyline" />
       <div className="ground" />
 
@@ -204,7 +265,7 @@ function BillsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
               {unpaidBills.length === 0 ? (
                 <p className="mt-3 rounded-card bg-surface p-5">Every flat has paid for this month.</p>
               ) : (
-                <BillsTable bills={unpaidBills} />
+                <BillsTable bills={unpaidBills} onPay={openPayment} />
               )}
             </section>
 
@@ -219,6 +280,33 @@ function BillsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
           </>
         )}
       </main>
+
+      {payingBill && (
+        <Panel title={`Flat ${payingBill.flatNumber}`} onClose={closePayment}>
+          <p className="mt-4 text-muted">
+            {formatMonth(payingBill.billMonth)}, pending{' '}
+            {formatMoney(payingBill.amount - payingBill.paidAmount)}
+          </p>
+          <form onSubmit={handlePayment} noValidate className="mt-6">
+            <label className="block">
+              Amount received (₹)
+              <input type="number" min="1" value={payAmount} onChange={(event) => setPayAmount(event.target.value)} className={fieldClass} />
+            </label>
+            <label className="mt-5 block">
+              Payment method
+              <select value={method} onChange={(event) => setMethod(event.target.value as PaymentMethod)} className={fieldClass}>
+                <option value="upi">UPI</option>
+                <option value="cash">Cash</option>
+                <option value="bank_transfer">Bank transfer</option>
+              </select>
+            </label>
+            <p role="alert" className="mt-4 text-danger empty:hidden">{formError}</p>
+            <button type="submit" disabled={saving} className={`mt-6 w-full ${buttonClass}`}>
+              {saving ? 'Saving...' : 'Record payment'}
+            </button>
+          </form>
+        </Panel>
+      )}
 
       {creating && (
         <Panel title="Create bills" onClose={closeForm}>

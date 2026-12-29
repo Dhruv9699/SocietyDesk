@@ -7,6 +7,7 @@ import Building from '../components/Building.tsx'
 import Header from '../components/Header.tsx'
 import type { Page } from '../components/Header.tsx'
 import Panel from '../components/Panel.tsx'
+import SkyButton from '../components/SkyButton.tsx'
 
 type Filter = 'all' | 'occupied' | 'empty'
 
@@ -128,7 +129,7 @@ function FlatsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
   return (
     <div className="scene flex min-h-dvh flex-col">
       <div className="stars" />
-      <div className="moon" />
+      <SkyButton />
       <div className="skyline" />
       <div className="ground" />
 
@@ -139,10 +140,12 @@ function FlatsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
         onAction={() => setAdding(true)}
       />
 
-      <main className="mx-auto grid w-full max-w-6xl flex-1 gap-10 px-5 pt-6 lg:grid-cols-[22rem_1fr]">
-        <div className="lg:pt-16">
-          <h1 className="text-5xl leading-tight font-semibold text-balance">
-            See your whole society at once
+      <main className="mx-auto grid w-full max-w-6xl flex-1 gap-10 px-5 pt-6 lg:grid-cols-[34rem_1fr]">
+        <div className="lg:pt-[clamp(1rem,100dvh-42rem,4rem)]">
+          <h1 className="mb-[0.85em] origin-top scale-y-120 text-6xl leading-[1.1] sm:text-7xl sm:leading-[1.1] lg:text-[min(4.5rem,10dvh)] lg:leading-[1.1] font-bold [-webkit-text-stroke:0.03em_currentColor] text-balance">
+            See your whole <br className="max-sm:hidden" />
+            society at <br className="max-sm:hidden" />
+            once
           </h1>
           <p className="mt-4 text-lg text-muted">
             A yellow window means someone lives there. A red window has an overdue bill.
@@ -172,15 +175,14 @@ function FlatsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
                     {item.label} {item.count}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => setView(view === 'building' ? 'list' : 'building')}
+                  className="ml-2 min-h-11 underline underline-offset-4 hover:text-primary"
+                >
+                  {view === 'building' ? 'Show as a list' : 'Show the building'}
+                </button>
               </div>
-
-              <button
-                type="button"
-                onClick={() => setView(view === 'building' ? 'list' : 'building')}
-                className="mt-4 min-h-11 underline underline-offset-4 hover:text-primary"
-              >
-                {view === 'building' ? 'Show as a list' : 'Show the building'}
-              </button>
             </>
           )}
         </div>

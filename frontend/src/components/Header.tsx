@@ -1,4 +1,4 @@
-export type Page = 'flats' | 'bills'
+export type Page = 'flats' | 'bills' | 'complaints'
 
 type Props = {
   page: Page
@@ -10,14 +10,15 @@ type Props = {
 const links: { page: Page; label: string }[] = [
   { page: 'flats', label: 'Flats' },
   { page: 'bills', label: 'Bills' },
+  { page: 'complaints', label: 'Complaints' },
 ]
 
 function Header({ page, onNavigate, actionLabel, onAction }: Props) {
   return (
-    <header className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-8 gap-y-2 px-5 py-5">
-      <p className="text-xl font-semibold">SocietyDesk</p>
+    <header className="flex w-full flex-wrap items-center gap-x-10 gap-y-2 px-5 py-5 lg:px-8">
+      <p className="text-2xl font-semibold">SocietyDesk</p>
 
-      <nav aria-label="Main" className="order-last flex w-full gap-6 sm:order-none sm:w-auto">
+      <nav aria-label="Main" className="order-last flex w-full gap-6 lg:order-none lg:w-auto">
         {links.map((link) => (
           <button
             key={link.page}

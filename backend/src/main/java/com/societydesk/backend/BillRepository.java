@@ -3,14 +3,24 @@ package com.societydesk.backend;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+
+import jakarta.persistence.LockModeType;
 
 public interface BillRepository extends JpaRepository<Bill, Long> {
 
     // Spring makes this query from the method name.
     List<Bill> findByBillMonth(LocalDate billMonth);
+
+    // Locks the bill row (SELECT ... FOR UPDATE). If two payments for the same
+    // bill come together, the second one waits until the first one is saved.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT b FROM Bill b WHERE b.id = :id")
+    Optional<Bill> findAndLockById(Long id);
 
     // One row of the bills list. Each getter matches a column name in the query below.
     interface BillRow {

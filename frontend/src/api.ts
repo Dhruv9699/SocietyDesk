@@ -68,3 +68,44 @@ export function createBills(month: string, amount: number, dueDate: string) {
     body: JSON.stringify({ month, amount, dueDate }),
   })
 }
+
+export type PaymentMethod = 'upi' | 'cash' | 'bank_transfer'
+
+export function createPayment(billId: number, amount: number, method: PaymentMethod) {
+  return request<{ id: number }>('/payments', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ billId, amount, method }),
+  })
+}
+
+export type ComplaintStatus = 'open' | 'in_progress' | 'resolved'
+
+export type Complaint = {
+  id: number
+  residentId: number
+  title: string
+  description: string
+  status: ComplaintStatus
+  createdAt: string
+}
+
+export function getComplaints() {
+  return request<Complaint[]>('/complaints')
+}
+
+export function createComplaint(residentId: number, title: string, description: string) {
+  return request<Complaint>('/complaints', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ residentId, title, description }),
+  })
+}
+
+export function updateComplaintStatus(id: number, status: ComplaintStatus) {
+  return request<Complaint>(`/complaints/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status }),
+  })
+}

@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import '@fontsource/ibm-plex-sans/400.css';
 @import '@fontsource/ibm-plex-sans/600.css';
+@import '@fontsource/ibm-plex-sans/700.css';
 
 /* Each --color-* name becomes Tailwind classes, e.g. bg-primary, text-danger. */
 @theme {
@@ -21,10 +22,50 @@
   --radius-card: 8px;
 }
 
+/* The same names with other values. Every class like bg-surface changes by itself. */
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --color-background: #f7fbff;
+  --color-surface: #ffffff;
+  --color-text: #14233d;
+  --color-muted: #33455f;
+  --color-line: #c9d6e6;
+  --color-field: #5f7390;
+  --color-primary: #1d4f91;
+  --color-primary-dark: #153c70;
+  --color-success: #125a36;
+  --color-warning: #8a5200;
+  --color-danger: #a3201a;
+}
+
+/* Colours of the picture at night. */
+:root {
+  color-scheme: dark;
+
+  --city: #1d2648;
+  --earth: #0b1226;
+  --wall: linear-gradient(100deg, #8d5b69, #694660 70%, #573b58);
+  --roof: #c98a72;
+  --tank: #7d5263;
+  --frame: #e7c3a4;
+  --glass: #18213f;
+}
+
+/* Colours of the picture in the day. */
+:root[data-theme='light'] {
+  --city: #8fb4cf;
+  --earth: #6fa36a;
+  --wall: linear-gradient(100deg, #f0c3aa, #dda28c 70%, #cf917e);
+  --roof: #a9543f;
+  --tank: #b9705a;
+  --frame: #fff6ea;
+  --glass: #55789a;
+}
+
 body {
   background-color: var(--color-background);
   color: var(--color-text);
-  color-scheme: dark;
 }
 
 button:not(:disabled) {
@@ -45,6 +86,25 @@ button:not(:disabled) {
   background: linear-gradient(#0b1226 0%, #1a2850 45%, #47406e 74%, #a8646a 100%);
 }
 
+/* The day sky lies on top of the night sky and fades in. */
+.scene::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -4;
+  background: linear-gradient(#83c5ee 0%, #b9e0f5 50%, #fdeccb 100%);
+  opacity: 0;
+  transition: opacity 0.8s;
+}
+
+:root[data-theme='light'] .scene::before {
+  opacity: 1;
+}
+
+:root[data-theme='light'] .stars {
+  display: none;
+}
+
 .stars {
   position: absolute;
   inset: 0 0 45%;
@@ -60,22 +120,76 @@ button:not(:disabled) {
   animation: twinkle 5s ease-in-out infinite alternate;
 }
 
-.moon {
+/* The moon is a button. A click changes it to the sun. */
+.sky-button {
   position: absolute;
-  top: 5.5rem;
-  right: 7%;
-  z-index: -3;
+  top: 2.75rem;
+  right: 15.5rem;
+  z-index: 1;
   width: 5rem;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #fff8e3, #f3dda6);
-  box-shadow: 0 0 70px 18px rgb(255 233 184 / 28%);
+  transition: transform 0.3s;
 }
 
-/* On small screens the moon would cover the heading. */
+.sky-button:hover {
+  transform: scale(1.1);
+}
+
+.moon,
+.sun {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  transition: opacity 0.6s, transform 0.8s, box-shadow 0.3s;
+}
+
+.moon {
+  background:
+    radial-gradient(circle at 62% 30%, #d9c088 0 8%, transparent 9%),
+    radial-gradient(circle at 38% 62%, #dfc792 0 12%, transparent 13%),
+    radial-gradient(circle at 70% 68%, #dcc48d 0 6%, transparent 7%),
+    radial-gradient(circle at 35% 35%, #fff8e3, #f3dda6);
+  box-shadow: 0 0 40px 6px rgb(255 233 184 / 22%);
+}
+
+.sky-button:hover .moon {
+  box-shadow: 0 0 45px 18px rgb(255 240 200 / 75%), 0 0 120px 50px rgb(255 233 184 / 40%);
+}
+
+.sun {
+  background: radial-gradient(circle at 40% 40%, #fff3b0, #ffc93c 60%, #ffab2e);
+  box-shadow: 0 0 50px 12px rgb(255 190 60 / 55%);
+}
+
+.sky-button:hover .sun {
+  box-shadow: 0 0 50px 20px rgb(255 200 70 / 85%), 0 0 120px 50px rgb(255 214 110 / 60%);
+}
+
+/* The rays turn slowly around the sun. */
+.sun::before {
+  content: '';
+  position: absolute;
+  inset: -45%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(#ffb52e 0 8deg, transparent 8deg 30deg);
+  mask-image: radial-gradient(circle, transparent 57%, #000 58% 66%, transparent 70%);
+  animation: turn 40s linear infinite;
+}
+
+/* The sun hides at night and the moon hides in the day. */
+:root[data-theme='dark'] .sun,
+:root[data-theme='light'] .moon {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.4);
+}
+
+/* On small screens it is smaller and sits next to the menu. */
 @media (max-width: 1023px) {
-  .moon {
-    display: none;
+  .sky-button {
+    top: 4.9rem;
+    right: 1.75rem;
+    width: 2.25rem;
   }
 }
 
@@ -85,8 +199,9 @@ button:not(:disabled) {
   inset: auto 0 3.5rem;
   z-index: -2;
   height: 38%;
-  background: #1d2648;
+  background: var(--city);
   opacity: 0.75;
+  transition: background-color 0.8s;
   clip-path: polygon(
     0 55%, 6% 55%, 6% 30%, 13% 30%, 13% 62%, 18% 62%, 18% 12%, 25% 12%, 25% 48%,
     33% 48%, 33% 70%, 39% 70%, 39% 34%, 47% 34%, 47% 58%, 55% 58%, 55% 20%,
@@ -100,7 +215,8 @@ button:not(:disabled) {
   inset: auto 0 0;
   z-index: -1;
   height: 3.5rem;
-  background: #0b1226;
+  background: var(--earth);
+  transition: background-color 0.8s;
 }
 
 /* ---------- The building ---------- */
@@ -113,7 +229,7 @@ button:not(:disabled) {
   height: 1rem;
   margin-inline: -0.6rem;
   border-radius: 4px 4px 0 0;
-  background: #c98a72;
+  background: var(--roof);
 }
 
 .tank {
@@ -121,12 +237,12 @@ button:not(:disabled) {
   height: 2rem;
   margin-left: 14%;
   border-radius: 6px 6px 0 0;
-  background: #7d5263;
+  background: var(--tank);
 }
 
 .wall {
   padding: 1.25rem 1.25rem 0;
-  background: linear-gradient(100deg, #8d5b69, #694660 70%, #573b58);
+  background: var(--wall);
 }
 
 .window {
@@ -134,9 +250,9 @@ button:not(:disabled) {
   width: 100%;
   height: 4.25rem;
   overflow: hidden;
-  border: 3px solid #e7c3a4;
+  border: 3px solid var(--frame);
   border-radius: 4px;
-  background: #18213f;
+  background: var(--glass);
   transition: transform 0.2s, opacity 0.3s;
 }
 
@@ -169,8 +285,8 @@ button:not(:disabled) {
   content: '';
   position: absolute;
   inset: 0 0 1.4rem;
-  border-bottom: 2px solid #e7c3a4;
-  background: linear-gradient(#e7c3a4, #e7c3a4) center / 2px 100% no-repeat;
+  border-bottom: 2px solid var(--frame);
+  background: linear-gradient(var(--frame), var(--frame)) center / 2px 100% no-repeat;
 }
 
 .window-number {
@@ -194,7 +310,7 @@ button:not(:disabled) {
   width: 4rem;
   height: 4.5rem;
   margin: 1rem auto 0;
-  border: 4px solid #e7c3a4;
+  border: 4px solid var(--frame);
   border-bottom: 0;
   border-radius: 2rem 2rem 0 0;
   background: linear-gradient(90deg, #ffc857 48%, #7a4b2b 48% 52%, #ffc857 52%);
@@ -230,6 +346,10 @@ button:not(:disabled) {
   from { opacity: 0; }
 }
 
+@keyframes turn {
+  to { transform: rotate(1turn); }
+}
+
 @keyframes twinkle {
   from { opacity: 0.45; }
 }
@@ -240,6 +360,91 @@ button:not(:disabled) {
 
 @keyframes slide-in {
   from { transform: translateX(100%); }
+}
+
+/* ---------- Button animations ---------- */
+
+/* Main buttons: rise, glow, and a strip of light moves across. */
+button.bg-primary {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.2s, box-shadow 0.2s, background-color 0.2s, color 0.2s;
+}
+
+button.bg-primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 55%) 50%, transparent 65%);
+  transform: translateX(-100%);
+}
+
+button.bg-primary:hover:not(:disabled) {
+  transform: translateY(-3px);
+  background-color: var(--color-success);
+  color: var(--color-background);
+  box-shadow: 0 10px 24px -6px var(--color-success);
+}
+
+button.bg-primary:hover:not(:disabled)::after {
+  transform: translateX(100%);
+  transition: transform 0.6s ease-out;
+}
+
+/* The button goes down when it is pressed. */
+button.bg-primary:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
+  transition-duration: 0.05s;
+}
+
+/* Menu: a line grows from the middle. */
+nav button {
+  position: relative;
+  transition: color 0.2s;
+}
+
+nav button::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -2px;
+  height: 2px;
+  background: var(--color-primary);
+  transform: scaleX(0);
+  transition: transform 0.25s ease-out;
+}
+
+nav button:hover::after {
+  transform: scaleX(1);
+}
+
+/* Filter buttons: All, Occupied, Empty. */
+button[aria-pressed] {
+  transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s, background-color 0.2s, color 0.2s;
+}
+
+button[aria-pressed]:hover {
+  transform: translateY(-3px);
+  border-color: var(--color-success);
+  box-shadow: 0 8px 18px -8px var(--color-success);
+}
+
+/* The selected filter keeps its own colour, so you can see which one is on. */
+button[aria-pressed='false']:hover {
+  background-color: var(--color-success);
+  color: var(--color-background);
+}
+
+button[aria-pressed]:active {
+  transform: scale(0.96);
+}
+
+/* Text buttons: the line under the text moves down. */
+button.underline {
+  transition: color 0.2s, text-underline-offset 0.2s;
+}
+
+button.underline:hover {
+  text-underline-offset: 8px;
 }
 
 /* Some people turn off animations in their system settings. */
