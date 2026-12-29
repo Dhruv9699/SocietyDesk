@@ -1,0 +1,27 @@
+@import 'tailwindcss';
+@import '@fontsource/ibm-plex-sans/400.css';
+@import '@fontsource/ibm-plex-sans/600.css';
+
+/* Each --color-* name becomes Tailwind classes, e.g. bg-primary, text-danger. */
+@theme {
+  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+
+  --color-background: #f3f5f8;
+  --color-surface: #ffffff;
+  --color-text: #18212f;
+  --color-muted: #4a5565;
+  --color-line: #d5dbe3;
+  --color-field: #7a8699;
+  --color-primary: #1f4e8c;
+  --color-primary-dark: #173c6d;
+  --color-success: #1b7044;
+  --color-warning: #8f5400;
+  --color-danger: #b3261e;
+
+  --radius-card: 6px;
+}
+
+body {
+  background-color: var(--color-background);
+  color: var(--color-text);
+}
