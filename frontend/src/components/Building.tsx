@@ -1,23 +1,27 @@
 import type { Flat } from '../api.ts'
+import { FLATS_PER_FLOOR, FLOORS, floorOf } from '../floors.ts'
 
 type Props = {
   flats: Flat[]
   overdueFlatIds: Set<number>
   matches: (flat: Flat) => boolean
   onSelect: (flat: Flat) => void
+  doorOpen: boolean
+  onEnter: () => void
 }
 
-// '302' -> '3', '1204' -> '12'. Numbers like 'A-2' go to 'Other'.
-function floorOf(flatNumber: string) {
-  return /^\d{3,4}$/.test(flatNumber) ? flatNumber.slice(0, -2) : 'Other'
-}
-
-function Building({ flats, overdueFlatIds, matches, onSelect }: Props) {
-  // Group the flats by floor: { '1': [101], '2': [205], ... }
+function Building({ flats, overdueFlatIds, matches, onSelect, doorOpen, onEnter }: Props) {
+  // The building always has 7 floors, also when some flats are not added yet.
+  // Start with empty floors: { '1': [], '2': [], ... }
   const floors: Record<string, Flat[]> = {}
+  for (let floor = 1; floor <= FLOORS; floor++) floors[floor] = []
   for (const flat of flats) {
     const floor = floorOf(flat.flatNumber)
     floors[floor] = [...(floors[floor] ?? []), flat]
+  }
+  // A flat added later must still stand in its place: 101, 102, 103 ...
+  for (const list of Object.values(floors)) {
+    list.sort((a, b) => a.flatNumber.localeCompare(b.flatNumber, undefined, { numeric: true }))
   }
 
   // The top floor comes first, like in a real building.
@@ -25,57 +29,66 @@ function Building({ flats, overdueFlatIds, matches, onSelect }: Props) {
     b.localeCompare(a, undefined, { numeric: true }),
   )
 
-  // The widest floor decides how many windows each row has (3 to 5).
-  const widest = Math.max(...Object.values(floors).map((list) => list.length))
-  const columns = Math.min(5, Math.max(3, widest))
-
-  // Occupied flats are yellow and flats with an overdue bill are red.
-  // Each of them waits for its turn to light up.
-  const lit = flats.filter((flat) => flat.residentId !== null || overdueFlatIds.has(flat.id))
+  // Each floor waits for the floor under it. The last floor starts at 1.2 s and
+  // its light needs 0.3 s, so everything is on after 1.5 s.
+  const delayPerFloor = 1200 / (floorNames.length - 1)
 
   return (
-    <section aria-label="Building" className="building mx-auto w-full" style={{ maxWidth: columns * 108 + 70 }}>
+    <section aria-label="Building" className="building mx-auto w-full max-w-148">
       <div className="tank" />
       <div className="roof" />
 
       <div className="wall">
-        {floorNames.map((floor) => (
-          <div key={floor} className="mb-4 flex items-center gap-3">
-            <p className="w-4 shrink-0 text-sm font-semibold" title={`Floor ${floor}`}>
+        {floorNames.map((floor, index) => (
+          <div key={floor} className="floor">
+            <p className="w-3 shrink-0 text-sm font-semibold" title={`Floor ${floor}`}>
               {floor === 'Other' ? '–' : floor}
             </p>
 
-            <div
-              className="grid flex-1 gap-3"
-              style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
-            >
-              {floors[floor].map((flat) => (
-                <button
-                  key={flat.id}
-                  type="button"
-                  onClick={() => onSelect(flat)}
-                  aria-label={`Flat ${flat.flatNumber}, ${flat.residentId === null ? 'empty' : 'occupied'}${overdueFlatIds.has(flat.id) ? ', bill overdue' : ''}`}
-                  className={`window ${matches(flat) ? '' : 'window-dim'}`}
-                >
-                  {lit.includes(flat) && (
-                    <span
-                      className={`light ${overdueFlatIds.has(flat.id) ? 'light-overdue' : ''}`}
-                      style={{ animationDelay: `${lit.indexOf(flat) * 250 + 900}ms` }}
-                    />
-                  )}
-                  <span className="window-number">{flat.flatNumber}</span>
-                </button>
-              ))}
+            {/* 10 windows in a row are too small for a finger on a phone, so there it is 5 + 5. */}
+            <div className="grid flex-1 grid-cols-5 gap-1.5 sm:grid-cols-10">
+              {floors[floor].map((flat) => {
+                const overdue = overdueFlatIds.has(flat.id)
+                const occupied = flat.residentId !== null
+                return (
+                  <button
+                    key={flat.id}
+                    type="button"
+                    onClick={() => onSelect(flat)}
+                    aria-label={`Flat ${flat.flatNumber}, ${occupied ? 'occupied' : 'empty'}${overdue ? ', bill overdue' : ''}`}
+                    className={`window ${matches(flat) ? '' : 'window-dim'}`}
+                  >
+                    {/* Occupied flats are yellow. Flats with an overdue bill are red. */}
+                    {(occupied || overdue) && (
+                      <span
+                        className={`light ${overdue ? 'light-overdue' : ''}`}
+                        // index 0 is the top floor, so the bottom floor has no delay.
+                        style={{ animationDelay: `${(floorNames.length - 1 - index) * delayPerFloor}ms` }}
+                      />
+                    )}
+                    <span className="window-number">{flat.flatNumber}</span>
+                  </button>
+                )
+              })}
 
-              {/* Fill the rest of the floor so that the wall is not empty. */}
-              {Array.from({ length: Math.max(0, columns - floors[floor].length) }, (_, i) => (
+              {/* Closed shutters where no flat is added yet. */}
+              {Array.from({ length: Math.max(0, FLATS_PER_FLOOR - floors[floor].length) }, (_, i) => (
                 <div key={i} className="shutter" />
               ))}
             </div>
           </div>
         ))}
 
-        <div className="door" />
+        <button
+          type="button"
+          onClick={onEnter}
+          aria-label="Enter the building"
+          className={`door ${doorOpen ? 'door-open' : ''}`}
+        >
+          <span className="door-half door-left" />
+          <span className="door-half door-right" />
+          <span className="door-label">Enter</span>
+        </button>
       </div>
     </section>
   )

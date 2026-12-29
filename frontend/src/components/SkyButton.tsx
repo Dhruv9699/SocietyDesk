@@ -29,8 +29,24 @@ function SkyButton() {
   const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
 
   return (
-    <button type="button" onClick={toggle} aria-label={label} title={label} className="sky-button">
-      <span className="sun" />
+    <button
+      type="button"
+      onClick={(event) => {
+        toggle()
+        // After a mouse click we remove the focus. Without this, a dark focus
+        // ring appears around the sun when the next key is pressed.
+        if (event.detail > 0) event.currentTarget.blur()
+      }}
+      aria-label={label}
+      title={label}
+      className="sky-button"
+    >
+      <span className="sun">
+        {/* pathLength 24 with dashes of 0.6 + 1.4 makes exactly 12 rays. */}
+        <svg viewBox="0 0 100 100" className="rays" aria-hidden="true">
+          <circle cx="50" cy="50" r="42" pathLength="24" strokeDasharray="0.6 1.4" />
+        </svg>
+      </span>
       <span className="moon" />
     </button>
   )

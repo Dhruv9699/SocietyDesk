@@ -39,6 +39,21 @@ CREATE TABLE complaints (
     CHECK (status IN ('open', 'in_progress', 'resolved')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE TABLE bookings (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  flat_id BIGINT NOT NULL REFERENCES flats(id),
+  name TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending', 'approved', 'rejected')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- A flat can have many old bookings, but only one pending booking.
+CREATE UNIQUE INDEX bookings_one_pending_per_flat
+  ON bookings (flat_id) WHERE status = 'pending';
+
 CREATE TABLE notices (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   created_by BIGINT NOT NULL REFERENCES residents(id),
@@ -74,3 +89,4 @@ ALTER TABLE flats ENABLE ROW LEVEL SECURITY;
 ALTER TABLE bills ENABLE ROW LEVEL SECURITY;
 ALTER TABLE payments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE complaints ENABLE ROW LEVEL SECURITY;
+ALTER TABLE bookings ENABLE ROW LEVEL SECURITY;

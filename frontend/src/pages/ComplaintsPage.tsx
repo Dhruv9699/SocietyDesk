@@ -1,16 +1,10 @@
-import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
-import { createComplaint, getComplaints, getResidents, updateComplaintStatus } from '../api.ts'
+import { useState } from 'react'
+import type { CSSProperties, FormEvent } from 'react'
+import { createComplaint, updateComplaintStatus } from '../api.ts'
 import type { Complaint, ComplaintStatus, Resident } from '../api.ts'
-import Header from '../components/Header.tsx'
-import type { Page } from '../components/Header.tsx'
 import Panel from '../components/Panel.tsx'
-import SkyButton from '../components/SkyButton.tsx'
+import { buttonClass, fieldClass, secondaryButtonClass } from '../styles.ts'
 
-const fieldClass =
-  'mt-1 block min-h-11 w-full rounded-card border border-field bg-background px-3'
-const buttonClass =
-  'min-h-11 rounded-card bg-primary px-5 font-semibold text-background hover:bg-primary-dark disabled:opacity-60'
 
 // The three columns, and the button that moves a complaint to the next step.
 const columns: {
@@ -25,36 +19,27 @@ const columns: {
   { status: 'resolved', title: 'Resolved', empty: 'Nothing resolved yet.', next: 'open', action: 'Open again' },
 ]
 
-function ComplaintsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
-  const [complaints, setComplaints] = useState<Complaint[]>([])
-  const [residents, setResidents] = useState<Resident[]>([])
-  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'failed'>('loading')
+type Props = {
+  complaints: Complaint[]
+  residents: Resident[]
+  formOpen: boolean
+  onCloseForm: () => void
+  onAdded: (complaint: Complaint) => void
+  onUpdated: (complaint: Complaint) => void
+}
+
+function ComplaintsPage({ complaints, residents, formOpen, onCloseForm, onAdded, onUpdated }: Props) {
   const [moveError, setMoveError] = useState('')
 
   // The "New complaint" form
-  const [adding, setAdding] = useState(false)
   const [residentId, setResidentId] = useState('')
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState('')
 
-  function loadData() {
-    Promise.all([getComplaints(), getResidents()])
-      .then(([complaintList, residentList]) => {
-        setComplaints(complaintList)
-        setResidents(residentList)
-        setLoadState('ready')
-      })
-      .catch(() => setLoadState('failed'))
-  }
-
-  useEffect(() => {
-    loadData()
-  }, [])
-
   function closeForm() {
-    setAdding(false)
+    onCloseForm()
     setFormError('')
   }
 
@@ -70,7 +55,7 @@ function ComplaintsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
     setSaving(true)
     try {
       const created = await createComplaint(Number(residentId), title, description)
-      setComplaints((current) => [created, ...current])
+      onAdded(created)
       setResidentId('')
       setTitle('')
       setDescription('')
@@ -85,9 +70,7 @@ function ComplaintsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
   async function move(complaint: Complaint, status: ComplaintStatus) {
     setMoveError('')
     try {
-      const updated = await updateComplaintStatus(complaint.id, status)
-      // Replace only the complaint that changed.
-      setComplaints((current) => current.map((item) => (item.id === updated.id ? updated : item)))
+      onUpdated(await updateComplaintStatus(complaint.id, status))
     } catch {
       setMoveError('Could not change the status. Check that the backend is running, then try again.')
     }
@@ -98,82 +81,53 @@ function ComplaintsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
   }
 
   return (
-    <div className="scene flex min-h-dvh flex-col">
-      <div className="stars" />
-      <SkyButton />
-      <div className="skyline" />
-      <div className="ground" />
-
-      <Header
-        page="complaints"
-        onNavigate={onNavigate}
-        actionLabel="New complaint"
-        onAction={() => setAdding(true)}
-      />
-
-      <main className="mx-auto w-full max-w-6xl flex-1 px-5 pt-6 pb-24">
-        <h1 className="text-4xl font-semibold">Complaints</h1>
+    <>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-5 pt-6 pb-32">
+        <h1 className="text-4xl font-extrabold tracking-tight">Complaints</h1>
         <p role="alert" className="mt-3 text-danger empty:hidden">{moveError}</p>
 
-        {loadState === 'loading' && <p className="mt-6">Loading complaints...</p>}
-
-        {loadState === 'failed' && (
-          <div role="alert" className="mt-6 rounded-card bg-surface p-6">
-            <p className="font-semibold text-danger">Could not load complaints</p>
-            <p className="mt-1">Check that the backend is running on port 8080, then try again.</p>
-            <button
-              type="button"
-              onClick={() => {
-                setLoadState('loading')
-                loadData()
-              }}
-              className={`mt-4 ${buttonClass}`}
-            >
-              Try again
-            </button>
-          </div>
-        )}
-
-        {loadState === 'ready' && (
-          <div className="mt-8 grid items-start gap-6 md:grid-cols-3">
-            {columns.map((column) => {
-              const list = complaints.filter((complaint) => complaint.status === column.status)
-              return (
-                <section key={column.status}>
-                  <h2 className="text-2xl font-semibold">{column.title} ({list.length})</h2>
-                  {list.length === 0 && <p className="mt-3 text-muted">{column.empty}</p>}
-                  <ul className="mt-3 space-y-3">
-                    {list.map((complaint) => (
-                      <li key={complaint.id} className="rounded-card bg-surface p-5 wrap-anywhere">
-                        <h3 className="text-lg font-semibold">{complaint.title}</h3>
-                        <p className="mt-1">{complaint.description}</p>
-                        <p className="mt-3 text-sm text-muted">
-                          {residentName(complaint.residentId)},{' '}
-                          {new Date(complaint.createdAt).toLocaleDateString('en-IN', {
-                            day: 'numeric',
-                            month: 'short',
-                            year: 'numeric',
-                          })}
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => move(complaint, column.next)}
-                          aria-label={`${column.action}: ${complaint.title}`}
-                          className="mt-2 min-h-11 font-semibold text-primary underline underline-offset-4 hover:text-text"
-                        >
-                          {column.action}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )
-            })}
-          </div>
-        )}
+        <div className="mt-8 grid gap-6 md:grid-cols-3">
+          {columns.map((column) => {
+            const list = complaints.filter((complaint) => complaint.status === column.status)
+            return (
+              <section key={column.status} className="min-h-52 rounded-card bg-column p-4">
+                <h2 className="px-1 text-xl font-bold">{column.title} ({list.length})</h2>
+                {list.length === 0 && <p className="mt-3 px-1 text-muted">{column.empty}</p>}
+                <ul className="mt-3 space-y-3">
+                  {list.map((complaint) => (
+                    <li
+                      key={complaint.id}
+                      className="moving-card rounded-card bg-surface p-5 wrap-anywhere"
+                      style={{ '--card': `complaint-${complaint.id}` } as CSSProperties}
+                    >
+                      <h3 className="text-lg font-bold">{complaint.title}</h3>
+                      <p className="mt-1">{complaint.description}</p>
+                      <p className="mt-3 text-sm text-muted">
+                        {residentName(complaint.residentId)},{' '}
+                        {new Date(complaint.createdAt).toLocaleDateString('en-IN', {
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                        })}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => move(complaint, column.next)}
+                        aria-label={`${column.action}: ${complaint.title}`}
+                        className={`mt-4 w-full ${column.status === 'resolved' ? secondaryButtonClass : buttonClass}`}
+                      >
+                        {column.action}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )
+          })}
+        </div>
       </main>
 
-      {adding && (
+      {formOpen && (
         <Panel title="New complaint" onClose={closeForm}>
           <form onSubmit={handleSubmit} noValidate className="mt-6">
             <label className="block">
@@ -200,7 +154,7 @@ function ComplaintsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
           </form>
         </Panel>
       )}
-    </div>
+    </>
   )
 }
 

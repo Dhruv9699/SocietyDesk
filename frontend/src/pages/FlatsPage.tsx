@@ -1,34 +1,33 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { ApiError, createFlat, getBills, getFlats, getResidents } from '../api.ts'
+import { ApiError, createFlat } from '../api.ts'
 import type { Bill, Flat, Resident } from '../api.ts'
-import { billStatus, formatMoney } from '../bills.ts'
+import { findOverdueFlatIds, formatMoney } from '../bills.ts'
 import Building from '../components/Building.tsx'
-import Header from '../components/Header.tsx'
-import type { Page } from '../components/Header.tsx'
+import FlatsIntro from '../components/FlatsIntro.tsx'
 import Panel from '../components/Panel.tsx'
-import SkyButton from '../components/SkyButton.tsx'
+import { buttonClass, fieldClass } from '../styles.ts'
 
 type Filter = 'all' | 'occupied' | 'empty'
 
-const fieldClass =
-  'mt-1 block min-h-11 w-full rounded-card border border-field bg-background px-3'
-const buttonClass =
-  'min-h-11 rounded-card bg-primary px-5 font-semibold text-background hover:bg-primary-dark disabled:opacity-60'
 
-function FlatsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
-  // Data from the backend
-  const [flats, setFlats] = useState<Flat[]>([])
-  const [residents, setResidents] = useState<Resident[]>([])
-  const [bills, setBills] = useState<Bill[]>([])
-  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'failed'>('loading')
+type Props = {
+  flats: Flat[]
+  residents: Resident[]
+  bills: Bill[]
+  formOpen: boolean
+  doorOpen: boolean
+  onEnter: () => void
+  onCloseForm: () => void
+  onAdded: (flat: Flat) => void
+}
 
+function FlatsPage({ flats, residents, bills, formOpen, doorOpen, onEnter, onCloseForm, onAdded }: Props) {
   // What the user is looking at
   const [view, setView] = useState<'building' | 'list'>('building')
   const [filter, setFilter] = useState<Filter>('all')
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<Flat | null>(null)
-  const [adding, setAdding] = useState(false)
 
   // The "Add flat" form
   const [flatNumber, setFlatNumber] = useState('')
@@ -36,29 +35,8 @@ function FlatsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState('')
 
-  function loadData() {
-    Promise.all([getFlats(), getResidents(), getBills()])
-      .then(([flatList, residentList, billList]) => {
-        setFlats(flatList)
-        setResidents(residentList)
-        setBills(billList)
-        setLoadState('ready')
-      })
-      .catch(() => setLoadState('failed'))
-  }
-
-  // The empty list [] means: run this once, when the page first opens.
-  useEffect(() => {
-    loadData()
-  }, [])
-
-  function retry() {
-    setLoadState('loading')
-    loadData()
-  }
-
   function closeForm() {
-    setAdding(false)
+    onCloseForm()
     setFormError('')
   }
 
@@ -75,7 +53,7 @@ function FlatsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
     setSaving(true)
     try {
       const newFlat = await createFlat(number, residentId === '' ? null : Number(residentId))
-      setFlats((current) => [...current, newFlat])
+      onAdded(newFlat)
       setFlatNumber('')
       setResidentId('')
       closeForm()
@@ -115,9 +93,7 @@ function FlatsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
     { value: 'empty', label: 'Empty', count: flats.length - occupiedCount },
   ]
 
-  const overdueFlatIds = new Set(
-    bills.filter((bill) => billStatus(bill) === 'Overdue').map((bill) => bill.flatId),
-  )
+  const overdueFlatIds = findOverdueFlatIds(bills)
 
   // All the money that the selected flat still has to pay.
   const pending = bills
@@ -127,93 +103,65 @@ function FlatsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
   const selectedResident = selected ? residentOf(selected) : undefined
 
   return (
-    <div className="scene flex min-h-dvh flex-col">
-      <div className="stars" />
-      <SkyButton />
-      <div className="skyline" />
-      <div className="ground" />
+    <>
+      <main className="mx-auto grid w-full max-w-6xl flex-1 gap-10 px-5 pt-6 xl:grid-cols-[30rem_1fr]">
+        <div className="xl:self-center xl:pb-32">
+          <FlatsIntro />
 
-      <Header
-        page="flats"
-        onNavigate={onNavigate}
-        actionLabel="Add flat"
-        onAction={() => setAdding(true)}
-      />
+          <label className="mt-8 block">
+            Search by flat or name
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              className={fieldClass}
+            />
+          </label>
 
-      <main className="mx-auto grid w-full max-w-6xl flex-1 gap-10 px-5 pt-6 lg:grid-cols-[34rem_1fr]">
-        <div className="lg:pt-[clamp(1rem,100dvh-42rem,4rem)]">
-          <h1 className="mb-[0.85em] origin-top scale-y-120 text-6xl leading-[1.1] sm:text-7xl sm:leading-[1.1] lg:text-[min(4.5rem,10dvh)] lg:leading-[1.1] font-bold [-webkit-text-stroke:0.03em_currentColor] text-balance">
-            See your whole <br className="max-sm:hidden" />
-            society at <br className="max-sm:hidden" />
-            once
-          </h1>
-          <p className="mt-4 text-lg text-muted">
-            A yellow window means someone lives there. A red window has an overdue bill.
-          </p>
-
-          {loadState === 'ready' && (
-            <>
-              <label className="mt-8 block">
-                Search by flat or name
-                <input
-                  type="search"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  className={fieldClass}
-                />
-              </label>
-
-              <div className="mt-4 flex flex-wrap gap-2">
-                {filters.map((item) => (
-                  <button
-                    key={item.value}
-                    type="button"
-                    onClick={() => setFilter(item.value)}
-                    aria-pressed={filter === item.value}
-                    className="min-h-11 rounded-card border border-field bg-background px-4 aria-pressed:border-text aria-pressed:bg-text aria-pressed:font-semibold aria-pressed:text-background"
-                  >
-                    {item.label} {item.count}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => setView(view === 'building' ? 'list' : 'building')}
-                  className="ml-2 min-h-11 underline underline-offset-4 hover:text-primary"
-                >
-                  {view === 'building' ? 'Show as a list' : 'Show the building'}
-                </button>
-              </div>
-            </>
-          )}
+          <div className="mt-4 flex flex-wrap gap-2">
+            {filters.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                onClick={() => setFilter(item.value)}
+                aria-pressed={filter === item.value}
+                className="min-h-11 rounded-button border border-field bg-background px-4 font-medium aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:font-bold aria-pressed:text-ink"
+              >
+                {item.label} {item.count}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setView(view === 'building' ? 'list' : 'building')}
+              className="soft-button font-bold"
+            >
+              {view === 'building' ? 'Show as a list' : 'Show the building'}
+            </button>
+          </div>
         </div>
 
         <div className="flex flex-col justify-end">
-          {loadState === 'loading' && <p className="mb-24 text-center">Loading flats...</p>}
-
-          {loadState === 'failed' && (
-            <div role="alert" className="mb-24 rounded-card bg-surface p-6">
-              <p className="font-semibold text-danger">Could not load flats</p>
-              <p className="mt-1">Check that the backend is running on port 8080, then try again.</p>
-              <button type="button" onClick={retry} className={`mt-4 ${buttonClass}`}>
-                Try again
-              </button>
-            </div>
-          )}
-
-          {loadState === 'ready' && flats.length === 0 && (
-            <p className="mb-24 rounded-card bg-surface p-6">
+          {flats.length === 0 && (
+            <p className="mb-32 rounded-card bg-surface p-6">
               No flats yet. Add the first one with the "Add flat" button.
             </p>
           )}
 
-          {loadState === 'ready' && flats.length > 0 && view === 'building' && (
-            <div className="pb-8">
-              <Building flats={sortedFlats} overdueFlatIds={overdueFlatIds} matches={matches} onSelect={setSelected} />
+          {flats.length > 0 && view === 'building' && (
+            <div>
+              <Building
+                flats={sortedFlats}
+                overdueFlatIds={overdueFlatIds}
+                matches={matches}
+                onSelect={setSelected}
+                doorOpen={doorOpen}
+                onEnter={onEnter}
+              />
             </div>
           )}
 
-          {loadState === 'ready' && flats.length > 0 && view === 'list' && (
-            <div className="mb-24 self-stretch rounded-card bg-surface lg:mb-auto lg:mt-16">
+          {flats.length > 0 && view === 'list' && (
+            <div className="mb-32 self-stretch overflow-hidden rounded-card bg-surface lg:mt-16 lg:mb-auto">
               <table className="w-full text-left">
                 <thead>
                   <tr className="border-b border-line text-muted">
@@ -266,7 +214,7 @@ function FlatsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
         </Panel>
       )}
 
-      {adding && (
+      {formOpen && (
         <Panel title="Add flat" onClose={closeForm}>
           <form onSubmit={handleSubmit} noValidate className="mt-8">
             <label className="block">
@@ -307,7 +255,7 @@ function FlatsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
           </form>
         </Panel>
       )}
-    </div>
+    </>
   )
 }
 

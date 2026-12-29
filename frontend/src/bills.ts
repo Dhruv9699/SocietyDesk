@@ -32,3 +32,10 @@ export function billStatus(bill: Bill): BillStatus {
   if (bill.dueDate < today()) return 'Overdue'
   return bill.paidAmount > 0 ? 'Part paid' : 'Unpaid'
 }
+
+// A Set holds each flat only once, even if the flat has two overdue bills.
+export function findOverdueFlatIds(bills: Bill[]) {
+  return new Set(
+    bills.filter((bill) => billStatus(bill) === 'Overdue').map((bill) => bill.flatId),
+  )
+}

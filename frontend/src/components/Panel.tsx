@@ -22,7 +22,9 @@ function Panel({ title, onClose, children }: Props) {
       aria-label={title}
       onClose={onClose}
       onClick={(event) => {
-        // A click on the dark area outside the panel closes it.
+        // A click on the dark area outside the panel closes it. The Enter key also
+        // makes a click, at position 0, but its target is a button and not the panel.
+        if (event.target !== event.currentTarget) return
         if (event.clientX < event.currentTarget.getBoundingClientRect().left) onClose()
       }}
     >

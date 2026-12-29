@@ -109,3 +109,34 @@ export function updateComplaintStatus(id: number, status: ComplaintStatus) {
     body: JSON.stringify({ status }),
   })
 }
+
+export type Booking = {
+  id: number
+  flatId: number
+  flatNumber: string
+  name: string
+  phone: string
+  status: 'pending' | 'approved' | 'rejected'
+  createdAt: string
+}
+
+export function getBookings() {
+  return request<Booking[]>('/bookings')
+}
+
+// The answer has no flatNumber, because the bookings table stores only the flat id.
+export function createBooking(flatId: number, name: string, phone: string) {
+  return request<Omit<Booking, 'flatNumber'>>('/bookings', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ flatId, name, phone }),
+  })
+}
+
+export function updateBookingStatus(id: number, status: 'approved' | 'rejected') {
+  return request<Omit<Booking, 'flatNumber'>>(`/bookings/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status }),
+  })
+}

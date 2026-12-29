@@ -19,6 +19,18 @@ public class Resident {
     private String passwordHash;
     private String role;
 
+    protected Resident() {
+    }
+
+    // Used when a booking is approved for a new person.
+    public Resident(String name, String phone) {
+        this.name = name;
+        this.phone = phone;
+        // The column cannot be NULL. This is not a valid hash, so nobody can log in with it.
+        this.passwordHash = "NOT_SET";
+        this.role = "resident";
+    }
+
     public Long getId() { return id; }
     public String getName() { return name; }
     public String getPhone() { return phone; }

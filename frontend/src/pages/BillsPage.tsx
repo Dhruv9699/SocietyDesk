@@ -1,80 +1,86 @@
-import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
-import { ApiError, createBills, createPayment, getBills } from '../api.ts'
-import type { Bill, PaymentMethod } from '../api.ts'
+import { useState } from 'react'
+import type { CSSProperties, FormEvent } from 'react'
+import { ApiError, createBills, createPayment } from '../api.ts'
+import type { Bill, Flat, PaymentMethod, Resident } from '../api.ts'
 import { billStatus, formatDate, formatMoney, formatMonth } from '../bills.ts'
 import type { BillStatus } from '../bills.ts'
-import Header from '../components/Header.tsx'
-import type { Page } from '../components/Header.tsx'
 import Panel from '../components/Panel.tsx'
-import SkyButton from '../components/SkyButton.tsx'
+import { animateChange } from '../motion.ts'
+import { buttonClass, fieldClass, secondaryButtonClass } from '../styles.ts'
 
-const fieldClass =
-  'mt-1 block min-h-11 w-full rounded-card border border-field bg-background px-3'
-const buttonClass =
-  'min-h-11 rounded-card bg-primary px-5 font-semibold text-background hover:bg-primary-dark disabled:opacity-60'
 
-const statusColor: Record<BillStatus, string> = {
-  Paid: 'text-success',
-  Overdue: 'text-danger',
-  'Part paid': 'text-warning',
-  Unpaid: 'text-text',
+// The text and the soft background of each status label.
+const statusClass: Record<BillStatus, string> = {
+  Paid: 'bg-success/15 text-success',
+  Overdue: 'bg-danger/15 text-danger',
+  'Part paid': 'bg-warning/15 text-warning',
+  Unpaid: 'bg-track text-text',
 }
 
-// The same table is used two times: for unpaid bills and for paid bills.
-// Only the unpaid table gets onPay, so only its rows have a button.
-function BillsTable({ bills, onPay }: { bills: Bill[]; onPay?: (bill: Bill) => void }) {
+type RowProps = {
+  bill: Bill
+  residentName: string
+  onPay?: () => void // only unpaid bills have it, so only they get a button
+}
+
+function BillRow({ bill, residentName, onPay }: RowProps) {
+  const status = billStatus(bill)
   return (
-    <div className="mt-3 overflow-x-auto rounded-card bg-surface">
-      <table className="w-full table-fixed text-left whitespace-nowrap max-sm:min-w-3xl">
-        <thead>
-          <tr className="border-b border-line text-muted">
-            <th scope="col" className="px-5 py-3 font-semibold">Flat</th>
-            <th scope="col" className="px-5 py-3 font-semibold">Status</th>
-            <th scope="col" className="px-5 py-3 text-right font-semibold">Amount</th>
-            <th scope="col" className="px-5 py-3 text-right font-semibold">Paid</th>
-            <th scope="col" className="px-5 py-3 font-semibold">Due date</th>
-            {onPay && <th scope="col" className="px-5 py-3 font-semibold">Payment</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {bills.map((bill) => (
-            <tr key={bill.id} className="border-b border-line last:border-0">
-              <td className="px-5 py-3 font-semibold">{bill.flatNumber}</td>
-              <td className={`px-5 py-3 font-semibold ${statusColor[billStatus(bill)]}`}>
-                {billStatus(bill)}
-              </td>
-              <td className="px-5 py-3 text-right tabular-nums">{formatMoney(bill.amount)}</td>
-              <td className="px-5 py-3 text-right tabular-nums">{formatMoney(bill.paidAmount)}</td>
-              <td className="px-5 py-3">{formatDate(bill.dueDate)}</td>
-              {onPay && (
-                <td className="px-5 py-1">
-                  <button
-                    type="button"
-                    onClick={() => onPay(bill)}
-                    aria-label={`Record payment for flat ${bill.flatNumber}`}
-                    className="min-h-11 font-semibold text-primary underline underline-offset-4 hover:text-text"
-                  >
-                    Record
-                  </button>
-                </td>
-              )}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <li
+      className="moving-card flex flex-wrap items-center gap-x-5 gap-y-4 rounded-card bg-surface p-5"
+      style={{ '--card': `bill-${bill.id}` } as CSSProperties}
+    >
+      <p className="min-w-12 text-2xl font-extrabold tabular-nums">{bill.flatNumber}</p>
+      <div className="min-w-0 flex-1">
+        <p className="font-bold wrap-anywhere">{residentName}</p>
+        <p className="text-sm text-muted">Due {formatDate(bill.dueDate)}</p>
+      </div>
+      <div className="text-right">
+        <p className="text-lg font-bold tabular-nums">{formatMoney(bill.amount)}</p>
+        {status !== 'Paid' && bill.paidAmount > 0 && (
+          <p className="text-sm text-muted tabular-nums">{formatMoney(bill.paidAmount)} paid</p>
+        )}
+        <p className={`mt-1 inline-block rounded-full px-3 py-0.5 text-sm font-bold ${statusClass[status]}`}>
+          {status}
+        </p>
+      </div>
+      {onPay && (
+        <button
+          type="button"
+          onClick={onPay}
+          aria-label={`Record payment for flat ${bill.flatNumber}`}
+          className={`max-sm:w-full ${buttonClass}`}
+        >
+          Record payment
+        </button>
+      )}
+    </li>
   )
 }
 
-function BillsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
-  const [bills, setBills] = useState<Bill[]>([])
-  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'failed'>('loading')
+function Arrow({ direction }: { direction: 'left' | 'right' }) {
+  return (
+    <svg viewBox="0 0 24 24" className="mx-auto size-5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={direction === 'left' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} />
+    </svg>
+  )
+}
+
+type Props = {
+  bills: Bill[]
+  flats: Flat[]
+  residents: Resident[]
+  formOpen: boolean
+  onCloseForm: () => void
+  onBillsCreated: () => Promise<void>
+  onPaid: (billId: number, amount: number) => void
+}
+
+function BillsPage({ bills, flats, residents, formOpen, onCloseForm, onBillsCreated, onPaid }: Props) {
   const [chosenMonth, setChosenMonth] = useState('')
   const [message, setMessage] = useState('')
 
   // The "Create bills" form
-  const [creating, setCreating] = useState(false)
   const [month, setMonth] = useState('')
   const [amount, setAmount] = useState('')
   const [dueDate, setDueDate] = useState('')
@@ -86,21 +92,8 @@ function BillsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
   const [payAmount, setPayAmount] = useState('')
   const [method, setMethod] = useState<PaymentMethod>('upi')
 
-  function loadBills() {
-    return getBills()
-      .then((list) => {
-        setBills(list)
-        setLoadState('ready')
-      })
-      .catch(() => setLoadState('failed'))
-  }
-
-  useEffect(() => {
-    loadBills()
-  }, [])
-
   function closeForm() {
-    setCreating(false)
+    onCloseForm()
     setFormError('')
   }
 
@@ -120,7 +113,7 @@ function BillsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
     setSaving(true)
     try {
       const result = await createBills(month, Number(amount), dueDate)
-      await loadBills()
+      await onBillsCreated() // wait, because the new bills come from the backend
       setChosenMonth(`${month}-01`)
       setMessage(`${result.created} bills created for ${formatMonth(`${month}-01`)}.`)
       closeForm()
@@ -161,9 +154,9 @@ function BillsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
     setSaving(true)
     try {
       await createPayment(payingBill.id, value, method)
-      await loadBills()
       setMessage(`${formatMoney(value)} recorded for flat ${payingBill.flatNumber}.`)
       closePayment()
+      onPaid(payingBill.id, value) // last, so the panel is closed when the row moves
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         setFormError('This is more than the pending amount. Check the number.')
@@ -177,7 +170,24 @@ function BillsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
 
   // The backend sends the newest month first. A Set removes the repeated months.
   const months = [...new Set(bills.map((bill) => bill.billMonth))]
-  const currentMonth = chosenMonth || months[0]
+  const currentMonth = months.includes(chosenMonth) ? chosenMonth : months[0]
+  const monthIndex = months.indexOf(currentMonth)
+  const olderMonth = months[monthIndex + 1] // undefined when there is no older month
+  const newerMonth = months[monthIndex - 1]
+
+  function openMonth(value: string, motion: 'month-next' | 'month-previous') {
+    animateChange(motion, () => {
+      setChosenMonth(value)
+      setMessage('') // the message was about the other month
+    })
+  }
+
+  // A bill knows its flat, and the flat knows its resident.
+  function residentName(bill: Bill) {
+    const flat = flats.find((item) => item.id === bill.flatId)
+    return residents.find((item) => item.id === flat?.residentId)?.name ?? 'No resident'
+  }
+
   const monthBills = bills
     .filter((bill) => bill.billMonth === currentMonth)
     .sort((a, b) => a.flatNumber.localeCompare(b.flatNumber, undefined, { numeric: true }))
@@ -191,92 +201,83 @@ function BillsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
   const percent = total === 0 ? 0 : Math.min(100, Math.round((collected / total) * 100))
 
   return (
-    <div className="scene flex min-h-dvh flex-col">
-      <div className="stars" />
-      <SkyButton />
-      <div className="skyline" />
-      <div className="ground" />
-
-      <Header
-        page="bills"
-        onNavigate={onNavigate}
-        actionLabel="Create bills"
-        onAction={() => setCreating(true)}
-      />
-
-      <main className="mx-auto w-full max-w-6xl flex-1 px-5 pt-6 pb-24">
-        <h1 className="text-4xl font-semibold">Bills</h1>
+    <>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-5 pt-6 pb-32">
+        <h1 className="text-4xl font-extrabold tracking-tight">Bills</h1>
         <p role="status" className="mt-3 text-success empty:hidden">{message}</p>
 
-        {loadState === 'loading' && <p className="mt-6">Loading bills...</p>}
-
-        {loadState === 'failed' && (
-          <div role="alert" className="mt-6 rounded-card bg-surface p-6">
-            <p className="font-semibold text-danger">Could not load bills</p>
-            <p className="mt-1">Check that the backend is running on port 8080, then try again.</p>
-            <button
-              type="button"
-              onClick={() => {
-                setLoadState('loading')
-                loadBills()
-              }}
-              className={`mt-4 ${buttonClass}`}
-            >
-              Try again
-            </button>
-          </div>
-        )}
-
-        {loadState === 'ready' && bills.length === 0 && (
+        {bills.length === 0 && (
           <p className="mt-6 rounded-card bg-surface p-6">
             No bills yet. Use "Create bills" to bill every flat for a month.
           </p>
         )}
 
-        {loadState === 'ready' && bills.length > 0 && (
+        {bills.length > 0 && (
           <>
-            <div className="mt-6 flex flex-wrap items-end justify-between gap-6">
-              <label className="block w-56">
-                Month
-                <select
-                  value={currentMonth}
-                  onChange={(event) => setChosenMonth(event.target.value)}
-                  className={fieldClass}
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-6">
+              <div className="flex items-center gap-3 max-sm:w-full max-sm:justify-between">
+                <button
+                  type="button"
+                  onClick={() => openMonth(olderMonth, 'month-previous')}
+                  disabled={!olderMonth}
+                  aria-label="Older month"
+                  className={`w-11 px-0! ${secondaryButtonClass}`}
                 >
-                  {months.map((value) => (
-                    <option key={value} value={value}>{formatMonth(value)}</option>
-                  ))}
-                </select>
-              </label>
+                  <Arrow direction="left" />
+                </button>
+                {/* The fixed width keeps the right arrow in one place. */}
+                <h2 aria-live="polite" className="month-name text-center text-2xl font-extrabold tracking-tight sm:w-72 sm:text-3xl">
+                  {formatMonth(currentMonth)}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => openMonth(newerMonth, 'month-next')}
+                  disabled={!newerMonth}
+                  aria-label="Newer month"
+                  className={`w-11 px-0! ${secondaryButtonClass}`}
+                >
+                  <Arrow direction="right" />
+                </button>
+              </div>
 
-              <div className="w-full sm:w-96">
-                <p>
-                  <span className="text-2xl font-semibold">{formatMoney(collected)}</span>{' '}
-                  collected of {formatMoney(total)}
+              <div className="w-full rounded-card bg-surface p-6 lg:w-120">
+                <p className="flex flex-wrap items-baseline gap-x-3">
+                  <span className="text-4xl font-extrabold tracking-tight tabular-nums">{formatMoney(collected)}</span>
+                  <span className="text-muted">of {formatMoney(total)} collected</span>
                 </p>
-                <div className="mt-2 h-2 overflow-hidden rounded-full bg-background">
-                  <div className="bar h-full bg-primary" style={{ width: `${percent}%` }} />
+                <div className="mt-4 h-4 overflow-hidden rounded-full bg-track">
+                  <div className="bar h-full rounded-full bg-success" style={{ width: `${percent}%` }} />
                 </div>
               </div>
             </div>
 
-            <section className="mt-10">
-              <h2 className="text-2xl font-semibold">Not paid ({unpaidBills.length})</h2>
-              {unpaidBills.length === 0 ? (
-                <p className="mt-3 rounded-card bg-surface p-5">Every flat has paid for this month.</p>
-              ) : (
-                <BillsTable bills={unpaidBills} onPay={openPayment} />
-              )}
-            </section>
+            <div className="month-lists mt-10 grid items-start gap-8 lg:grid-cols-[3fr_2fr]">
+              <section>
+                <h2 className="text-xl font-bold">Not paid ({unpaidBills.length})</h2>
+                {unpaidBills.length === 0 ? (
+                  <p className="mt-3 rounded-card bg-surface p-5">Every flat has paid for this month.</p>
+                ) : (
+                  <ul className="mt-3 space-y-3">
+                    {unpaidBills.map((bill) => (
+                      <BillRow key={bill.id} bill={bill} residentName={residentName(bill)} onPay={() => openPayment(bill)} />
+                    ))}
+                  </ul>
+                )}
+              </section>
 
-            <section className="mt-10">
-              <h2 className="text-2xl font-semibold">Paid ({paidBills.length})</h2>
-              {paidBills.length === 0 ? (
-                <p className="mt-3 rounded-card bg-surface p-5">No flat has paid for this month yet.</p>
-              ) : (
-                <BillsTable bills={paidBills} />
-              )}
-            </section>
+              <section>
+                <h2 className="text-xl font-bold">Paid ({paidBills.length})</h2>
+                {paidBills.length === 0 ? (
+                  <p className="mt-3 rounded-card bg-surface p-5">No flat has paid for this month yet.</p>
+                ) : (
+                  <ul className="mt-3 space-y-3">
+                    {paidBills.map((bill) => (
+                      <BillRow key={bill.id} bill={bill} residentName={residentName(bill)} />
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </div>
           </>
         )}
       </main>
@@ -308,7 +309,7 @@ function BillsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
         </Panel>
       )}
 
-      {creating && (
+      {formOpen && (
         <Panel title="Create bills" onClose={closeForm}>
           <p className="mt-4 text-muted">
             This creates one bill for every flat that has no bill for the month.
@@ -333,7 +334,7 @@ function BillsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
           </form>
         </Panel>
       )}
-    </div>
+    </>
   )
 }
 

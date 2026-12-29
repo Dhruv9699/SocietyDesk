@@ -1,25 +1,35 @@
 @import 'tailwindcss';
-@import '@fontsource/ibm-plex-sans/400.css';
-@import '@fontsource/ibm-plex-sans/600.css';
-@import '@fontsource/ibm-plex-sans/700.css';
+@import '@fontsource-variable/manrope';
 
 /* Each --color-* name becomes Tailwind classes, e.g. bg-primary, text-danger. */
 @theme {
-  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-sans: 'Manrope Variable', system-ui, sans-serif;
 
   --color-background: #0b1226;
-  --color-surface: #141f3a;
+  --color-surface: #1c2a4d;
+  --color-column: #2a3b66;
+  --color-track: #3d4e7a;
   --color-text: #f8f0df;
   --color-muted: #b3bed4;
   --color-line: #30406380;
   --color-field: #7687a8;
-  --color-primary: #ffc857;
-  --color-primary-dark: #e8ae38;
   --color-success: #7fd6a4;
   --color-warning: #ffc857;
   --color-danger: #ff9d92;
 
-  --radius-card: 8px;
+  /* Main buttons are yellow with dark text (ink) in both modes. */
+  --color-primary: #ffc857;
+  --color-ink: #14233d;
+
+  /* The ground is the footer. Its text is light in both modes. */
+  --color-ground: #0a1533;
+  --color-ground-text: #f8f0df;
+  --color-ground-muted: #b3bed4;
+  --color-ground-line: #2c3a5c;
+  --color-ground-hover: #ffe08a;
+
+  --radius-button: 12px;
+  --radius-card: 20px;
 }
 
 /* The same names with other values. Every class like bg-surface changes by itself. */
@@ -28,39 +38,59 @@
 
   --color-background: #f7fbff;
   --color-surface: #ffffff;
+  --color-column: #dceefa;
+  --color-track: #d5e0ea;
   --color-text: #14233d;
   --color-muted: #33455f;
   --color-line: #c9d6e6;
   --color-field: #5f7390;
-  --color-primary: #1d4f91;
-  --color-primary-dark: #153c70;
   --color-success: #125a36;
-  --color-warning: #8a5200;
+  --color-warning: #7a4800;
   --color-danger: #a3201a;
+
+  --color-ground: #1b4632;
+  --color-ground-text: #fbf6e9;
+  --color-ground-muted: #d3e3d6;
+  --color-ground-line: #3f6b55;
 }
 
 /* Colours of the picture at night. */
 :root {
   color-scheme: dark;
 
-  --city: #1d2648;
-  --earth: #0b1226;
-  --wall: linear-gradient(100deg, #8d5b69, #694660 70%, #573b58);
+  --city: #2f4067;
+  --wall: linear-gradient(100deg, #9a6250, #784b40 70%, #633d36);
   --roof: #c98a72;
-  --tank: #7d5263;
+  --tank: #80503f;
   --frame: #e7c3a4;
   --glass: #18213f;
+  --sign: #211c22;
+  --leaf: #23493f;
+  --trunk: #4a3830;
+  --door: #8a5230;
+  --lobby: linear-gradient(#2b211f, #453129);
+  --hall: #3a2a24;
+  --lift: #8d7667;
+  --lamp-post: #55658c;
+  --lamp-off: #3a4768;
 }
 
 /* Colours of the picture in the day. */
 :root[data-theme='light'] {
-  --city: #8fb4cf;
-  --earth: #6fa36a;
+  --city: #8fbbd8;
   --wall: linear-gradient(100deg, #f0c3aa, #dda28c 70%, #cf917e);
   --roof: #a9543f;
   --tank: #b9705a;
   --frame: #fff6ea;
   --glass: #55789a;
+  --leaf: #3f8a5c;
+  --trunk: #7a5540;
+  --door: #8f5a37;
+  --lobby: linear-gradient(#fff8ec, #f6e2c8);
+  --hall: #fffdf8;
+  --lift: #cdb9a6;
+  --lamp-post: #40566e;
+  --lamp-off: #8fa3b3;
 }
 
 body {
@@ -77,27 +107,74 @@ button:not(:disabled) {
   outline-offset: 3px;
 }
 
-/* ---------- The night sky ---------- */
+/* The footer is dark in both modes, so its focus border must be light. */
+footer :focus-visible {
+  outline-color: var(--color-ground-text);
+}
+
+/* ---------- Inputs and dropdowns ---------- */
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  border-color: var(--color-text);
+  outline-width: 2px;
+  outline-offset: 0;
+}
+
+/* Our own small arrow, because the browser puts its arrow too near the edge. */
+select {
+  appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--color-muted) 50%),
+    linear-gradient(-45deg, transparent 50%, var(--color-muted) 50%);
+  background-position: right 1.25rem center, right 0.9rem center;
+  background-size: 0.36rem 0.36rem;
+  background-repeat: no-repeat;
+}
+
+/* ---------- The sky ---------- */
 
 .scene {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: linear-gradient(#0b1226 0%, #1a2850 45%, #47406e 74%, #a8646a 100%);
+}
+
+/* The header and the page fill the first screen. Only a strip of the ground
+   is visible under them, and the rest of the footer comes after a scroll. */
+.first-screen {
+  display: flex;
+  min-height: calc(100dvh - 3rem);
+  flex-direction: column;
+}
+
+/* The content is above the sky, the trees and the city. */
+main {
+  position: relative;
+  z-index: 1;
+}
+
+/* fixed: the sky stays still, also when a long page scrolls. */
+.sky {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(#0b1226 0%, #15233f 55%, #263d62 100%);
 }
 
 /* The day sky lies on top of the night sky and fades in. */
-.scene::before {
+.sky::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -4;
   background: linear-gradient(#83c5ee 0%, #b9e0f5 50%, #fdeccb 100%);
   opacity: 0;
-  transition: opacity 0.8s;
+  transition: opacity 0.35s;
 }
 
-:root[data-theme='light'] .scene::before {
+:root[data-theme='light'] .sky::before {
   opacity: 1;
 }
 
@@ -124,8 +201,8 @@ button:not(:disabled) {
 .sky-button {
   position: absolute;
   top: 2.75rem;
-  right: 15.5rem;
-  z-index: 1;
+  right: 4rem;
+  z-index: 2;
   width: 5rem;
   aspect-ratio: 1;
   border-radius: 50%;
@@ -141,7 +218,7 @@ button:not(:disabled) {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  transition: opacity 0.6s, transform 0.8s, box-shadow 0.3s;
+  transition: opacity 0.35s, transform 0.35s, box-shadow 0.3s;
 }
 
 .moon {
@@ -159,21 +236,20 @@ button:not(:disabled) {
 
 .sun {
   background: radial-gradient(circle at 40% 40%, #fff3b0, #ffc93c 60%, #ffab2e);
-  box-shadow: 0 0 50px 12px rgb(255 190 60 / 55%);
+  box-shadow: 0 0 50px 12px rgb(255 214 110 / 55%);
 }
 
 .sky-button:hover .sun {
-  box-shadow: 0 0 50px 20px rgb(255 200 70 / 85%), 0 0 120px 50px rgb(255 214 110 / 60%);
+  box-shadow: 0 0 50px 20px rgb(255 214 110 / 85%), 0 0 120px 50px rgb(255 224 140 / 60%);
 }
 
-/* The rays turn slowly around the sun. */
-.sun::before {
-  content: '';
+/* The rays are one dashed SVG circle that turns slowly around the sun. */
+.rays {
   position: absolute;
   inset: -45%;
-  border-radius: 50%;
-  background: repeating-conic-gradient(#ffb52e 0 8deg, transparent 8deg 30deg);
-  mask-image: radial-gradient(circle, transparent 57%, #000 58% 66%, transparent 70%);
+  fill: none;
+  stroke: #ffb52e;
+  stroke-width: 7;
   animation: turn 40s linear infinite;
 }
 
@@ -193,15 +269,22 @@ button:not(:disabled) {
   }
 }
 
-/* The dark city behind the building. */
-.skyline {
+/* ---------- On the ground: city, trees and lamps ---------- */
+
+/* They stand on the top edge of the footer. Every page keeps 8rem free above
+   the ground (pb-32), and nothing here is taller, so no text lies on them. */
+.skyline,
+.tree,
+.lamp {
   position: absolute;
-  inset: auto 0 3.5rem;
-  z-index: -2;
-  height: 38%;
+  bottom: 100%;
+}
+
+.skyline {
+  inset-inline: 0;
+  height: 5rem;
   background: var(--city);
-  opacity: 0.75;
-  transition: background-color 0.8s;
+  opacity: 0.4;
   clip-path: polygon(
     0 55%, 6% 55%, 6% 30%, 13% 30%, 13% 62%, 18% 62%, 18% 12%, 25% 12%, 25% 48%,
     33% 48%, 33% 70%, 39% 70%, 39% 34%, 47% 34%, 47% 58%, 55% 58%, 55% 20%,
@@ -210,47 +293,120 @@ button:not(:disabled) {
   );
 }
 
-.ground {
+.tree {
+  width: 3rem;
+  height: 4.5rem;
+}
+
+.lamp {
+  width: 2.5rem;
+  height: 6rem;
+}
+
+/* The light fades in at night. The second lamp waits for the first one. */
+.lamp-light {
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+:root[data-theme='dark'] .lamp-light {
+  opacity: 1;
+}
+
+:root[data-theme='dark'] .lamp-first .lamp-light {
+  transition-delay: 0.2s;
+}
+
+:root[data-theme='dark'] .lamp-second .lamp-light {
+  transition-delay: 0.5s;
+}
+
+/* ---------- Footer links ---------- */
+
+/* On hover, the link turns light yellow and moves a little to the right. */
+.footer-link {
+  position: relative;
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  transition: transform 0.2s ease-out, color 0.2s;
+}
+
+.footer-link:hover {
+  transform: translateX(6px);
+}
+
+/* This fills the gap on the left, so the link doesn't shake when the mouse is there. */
+.footer-link:hover::before {
+  content: '';
   position: absolute;
-  inset: auto 0 0;
-  z-index: -1;
-  height: 3.5rem;
-  background: var(--earth);
-  transition: background-color 0.8s;
+  inset: 0 0 0 -6px;
+}
+
+/* The labels inside a link have their own colour, so they need the rule too. */
+.footer-link:hover,
+.footer-link:hover span {
+  color: var(--color-ground-hover);
+}
+
+.footer-link span {
+  transition: color 0.2s;
 }
 
 /* ---------- The building ---------- */
 
-.building {
-  animation: rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+/* Windows grow with the screen height, so 7 floors fit without scrolling.
+   They are never smaller than 44px, so a finger can tap them. */
+:root {
+  --window: clamp(2.75rem, 6.2dvh, 3.75rem);
+  --floor-gap: 0.6rem;
+}
+
+/* The grey loading shape: 7 floors, plus the roof and the door.
+   On a phone each floor has two rows of windows, with 0.375rem between them. */
+.building-size {
+  height: calc(7 * (2 * var(--window) + 0.375rem + var(--floor-gap)) + 7.25rem);
+}
+
+@media (min-width: 640px) {
+  .building-size {
+    height: calc(7 * (var(--window) + var(--floor-gap)) + 7.25rem);
+  }
 }
 
 .roof {
-  height: 1rem;
+  height: 0.85rem;
   margin-inline: -0.6rem;
   border-radius: 4px 4px 0 0;
   background: var(--roof);
 }
 
 .tank {
-  width: 4.5rem;
-  height: 2rem;
+  width: 4rem;
+  height: 1.4rem;
   margin-left: 14%;
   border-radius: 6px 6px 0 0;
   background: var(--tank);
 }
 
 .wall {
-  padding: 1.25rem 1.25rem 0;
+  padding: 0.9rem 0.9rem 0;
   background: var(--wall);
+}
+
+.floor {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: var(--floor-gap);
 }
 
 .window {
   position: relative;
   width: 100%;
-  height: 4.25rem;
+  height: var(--window);
   overflow: hidden;
-  border: 3px solid var(--frame);
+  border: 2px solid var(--frame);
   border-radius: 4px;
   background: var(--glass);
   transition: transform 0.2s, opacity 0.3s;
@@ -262,7 +418,7 @@ button:not(:disabled) {
 
 /* A wall space with closed shutters, where no flat is added yet. */
 .shutter {
-  height: 4.25rem;
+  height: var(--window);
   border-radius: 4px;
   background: repeating-linear-gradient(#00000026 0 4px, #0000000d 4px 9px);
 }
@@ -272,7 +428,7 @@ button:not(:disabled) {
   position: absolute;
   inset: 0;
   background: radial-gradient(circle at 50% 20%, #fff0bd, #ffc857 55%, #ee9f3c);
-  animation: light-up 0.6s ease-out both;
+  animation: light-up 0.3s ease-out both;
 }
 
 /* A red window: this flat has a bill past its due date. */
@@ -284,7 +440,7 @@ button:not(:disabled) {
 .window::after {
   content: '';
   position: absolute;
-  inset: 0 0 1.4rem;
+  inset: 0 0 1.15rem;
   border-bottom: 2px solid var(--frame);
   background: linear-gradient(var(--frame), var(--frame)) center / 2px 100% no-repeat;
 }
@@ -293,12 +449,12 @@ button:not(:disabled) {
   position: absolute;
   inset: auto 0 0;
   z-index: 1;
-  height: 1.4rem;
-  background: #2a1d33;
+  height: 1.15rem;
+  background: var(--sign);
   color: #f8f0df;
-  font-size: 0.875rem;
-  line-height: 1.4rem;
-  font-weight: 600;
+  font-size: 0.8rem;
+  line-height: 1.15rem;
+  font-weight: 700;
 }
 
 /* Used when the search or filter does not match a flat. */
@@ -306,15 +462,296 @@ button:not(:disabled) {
   opacity: 0.25;
 }
 
+/* ---------- The door ---------- */
+
+/* Warm light is behind the two halves. perspective makes their swing look 3D. */
 .door {
+  position: relative;
+  display: block;
   width: 4rem;
-  height: 4.5rem;
-  margin: 1rem auto 0;
+  height: 3.9rem;
+  margin: 0.25rem auto 0;
   border: 4px solid var(--frame);
   border-bottom: 0;
   border-radius: 2rem 2rem 0 0;
-  background: linear-gradient(90deg, #ffc857 48%, #7a4b2b 48% 52%, #ffc857 52%);
-  box-shadow: 0 0 40px 4px rgb(255 200 87 / 40%);
+  background: linear-gradient(#fff0bd, var(--color-primary));
+  box-shadow: 0 0 30px 4px rgb(255 200 87 / 40%);
+  perspective: 20rem;
+  transition: box-shadow 0.5s;
+}
+
+.door-half {
+  position: absolute;
+  inset-block: 0;
+  width: 50%;
+  background: radial-gradient(circle, var(--color-primary) 60%, transparent 65%) 85% 60% / 5px 5px no-repeat var(--door);
+  transition: transform 0.5s ease-in-out;
+}
+
+/* Each half turns around its outer edge, like on real hinges. */
+.door-left {
+  left: 0;
+  border-right: 1px solid var(--sign);
+  border-radius: 1.75rem 0 0 0;
+  transform-origin: left;
+}
+
+.door-right {
+  right: 0;
+  border-radius: 0 1.75rem 0 0;
+  background-position: 15% 60%;
+  transform-origin: right;
+}
+
+.door:hover .door-left,
+.door:focus-visible .door-left {
+  transform: rotateY(-28deg);
+}
+
+.door:hover .door-right,
+.door:focus-visible .door-right {
+  transform: rotateY(28deg);
+}
+
+/* These rules come after the hover rules, so an open door stays open. */
+.door.door-open .door-left {
+  transform: rotateY(-105deg);
+}
+
+.door.door-open .door-right {
+  transform: rotateY(105deg);
+}
+
+.door-open {
+  box-shadow: 0 0 70px 30px rgb(255 214 120 / 75%);
+}
+
+/* The small text next to the door. */
+.door-label {
+  position: absolute;
+  bottom: 0.75rem;
+  left: calc(100% + 0.9rem);
+  padding: 0.1rem 0.7rem;
+  border-radius: 99px;
+  background: var(--sign);
+  color: #f8f0df;
+  font-size: 0.875rem;
+  font-weight: 700;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.door:hover .door-label,
+.door:focus-visible .door-label {
+  opacity: 1;
+}
+
+/* ---------- The inside ---------- */
+
+.lobby {
+  background: var(--lobby);
+}
+
+/* The wall colour of the corridor, the lift panel and the request cards. */
+.hall {
+  border: 1px solid var(--lift);
+  background: var(--hall);
+}
+
+.lift-screen {
+  border-radius: 0.75rem;
+  background: var(--sign);
+  color: #ffc857;
+  font-size: 1.5rem;
+  font-weight: 800;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.lift-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  border-radius: 0.75rem;
+  white-space: nowrap;
+}
+
+.lift-circle {
+  display: grid;
+  width: 2.75rem;
+  max-width: 100%;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 2px solid var(--color-field);
+  border-radius: 50%;
+  font-size: 1.125rem;
+  font-weight: 700;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.lift-button:hover .lift-circle {
+  background: var(--color-success);
+  color: var(--color-background);
+}
+
+/* This rule comes after the hover rule, so the active floor stays yellow. */
+.lift-button[aria-current] .lift-circle {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-ink);
+}
+
+/* overflow hides the lift doors while they are open. */
+.corridor {
+  position: relative;
+  overflow: hidden;
+  margin-top: 1rem;
+  border-radius: var(--radius-card);
+}
+
+.lift-door {
+  position: absolute;
+  inset-block: 0;
+  z-index: 1;
+  width: 50%;
+  background: var(--lift);
+  transition: transform 0.2s ease-in-out;
+}
+
+.lift-door-left {
+  left: 0;
+  border-right: 1px solid var(--sign);
+  transform: translateX(-101%);
+}
+
+.lift-door-right {
+  right: 0;
+  border-left: 1px solid var(--sign);
+  transform: translateX(101%);
+}
+
+.corridor-closed .lift-door {
+  transform: none;
+}
+
+/* A flat on a phone: a row with a small door. */
+.flat {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+}
+
+.flat + .flat {
+  border-top: 1px solid var(--color-line);
+}
+
+.flat-text {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.flat-door,
+.flat-shutter {
+  position: relative;
+  width: 3.5rem;
+  height: 4.5rem;
+  border: 3px solid var(--frame);
+  border-bottom: 0;
+  border-radius: 0.25rem 0.25rem 0 0;
+  /* The small circle is the door handle. */
+  background: radial-gradient(circle, var(--color-primary) 60%, transparent 65%) 88% 62% / 7px 7px no-repeat var(--door);
+}
+
+.flat-shutter {
+  background: repeating-linear-gradient(var(--lift) 0 6px, var(--hall) 6px 9px);
+  opacity: 0.5;
+}
+
+/* The light that comes out under the door when someone is at home. */
+.flat-door::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -4px;
+  height: 5px;
+  background: var(--color-primary);
+  box-shadow: 0 2px 16px 5px var(--color-primary);
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+
+.flat-door-lit::after {
+  opacity: 1;
+}
+
+.flat-number {
+  position: absolute;
+  inset: 0.5rem auto auto 50%;
+  padding: 0 0.4rem;
+  border-radius: 0.25rem;
+  background: var(--sign);
+  color: #f8f0df;
+  font-weight: 700;
+  transform: translateX(-50%);
+}
+
+/* On a computer: two rows with five doors each. */
+@media (min-width: 1024px) {
+  .lift-screen {
+    font-size: 2.5rem;
+  }
+
+  .lift-button {
+    flex-direction: row;
+    gap: 0.75rem;
+    padding: 0.15rem;
+  }
+
+  .flat {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 1.5rem 0 1.25rem;
+  }
+
+  .flat + .flat {
+    border-top: 0;
+  }
+
+  /* This line is the floor. The walls touch, so it goes through the whole row. */
+  .flat-wall {
+    border-bottom: 5px solid var(--lift);
+  }
+
+  .flat-door,
+  .flat-shutter {
+    width: min(8rem, 78%);
+    height: 8.5rem;
+    margin-inline: auto;
+  }
+
+  .flat-number {
+    top: 1rem;
+    font-size: 1.25rem;
+  }
+
+  .flat-text {
+    display: block;
+    padding: 1.25rem 0.6rem 0;
+    text-align: center;
+  }
+}
+
+/* A grey shape shown while the data loads for the first time. */
+.skeleton {
+  border-radius: var(--radius-card);
+  background: var(--color-muted);
+  opacity: 0.3;
 }
 
 /* ---------- The side panel ---------- */
@@ -328,6 +765,7 @@ button:not(:disabled) {
   max-height: none;
   margin: 0;
   padding: 1.5rem;
+  border-radius: var(--radius-card) 0 0 var(--radius-card);
   background: var(--color-surface);
   color: var(--color-text);
   animation: slide-in 0.3s ease-out;
@@ -337,9 +775,14 @@ button:not(:disabled) {
   background: rgb(5 9 22 / 60%);
 }
 
-/* The collected money bar on the bills page. */
+/* The collected money bar. It fills when the page opens and moves after a payment. */
 .bar {
-  transition: width 0.6s ease-out;
+  transition: width 0.35s ease-out;
+  animation: fill 0.35s 0.1s ease-out both;
+}
+
+@keyframes fill {
+  from { width: 0; }
 }
 
 @keyframes light-up {
@@ -352,10 +795,6 @@ button:not(:disabled) {
 
 @keyframes twinkle {
   from { opacity: 0.45; }
-}
-
-@keyframes rise {
-  from { transform: translateY(4rem); opacity: 0; }
 }
 
 @keyframes slide-in {
@@ -388,7 +827,7 @@ button.bg-primary:hover:not(:disabled) {
 
 button.bg-primary:hover:not(:disabled)::after {
   transform: translateX(100%);
-  transition: transform 0.6s ease-out;
+  transition: transform 0.35s ease-out;
 }
 
 /* The button goes down when it is pressed. */
@@ -397,54 +836,170 @@ button.bg-primary:active:not(:disabled) {
   transition-duration: 0.05s;
 }
 
-/* Menu: a line grows from the middle. */
-nav button {
+/* Text buttons (menu and "Show as a list"): a soft shape grows behind the word.
+   "isolate" keeps the shape behind the word but in front of the sky. */
+.soft-button {
   position: relative;
+  isolation: isolate;
+  min-height: 2.75rem;
+  padding-inline: 1rem;
   transition: color 0.2s;
 }
 
-nav button::after {
+.soft-button::before,
+.nav-pill {
   content: '';
   position: absolute;
-  inset: auto 0 -2px;
-  height: 2px;
-  background: var(--color-primary);
-  transform: scaleX(0);
-  transition: transform 0.25s ease-out;
+  inset: 0;
+  z-index: -1;
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--color-text) 14%, transparent);
 }
 
-nav button:hover::after {
-  transform: scaleX(1);
+.soft-button::before {
+  opacity: 0;
+  transform: scale(0.7);
+  transition: transform 0.2s ease-out, opacity 0.2s;
 }
 
-/* Filter buttons: All, Occupied, Empty. */
-button[aria-pressed] {
+/* The active page already has its own shape. */
+.soft-button:not([aria-current]):hover::before {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- Page change (View Transitions API, see motion.ts) ---------- */
+
+/* The browser moves each part that has a name. Everything else stays still. */
+:root[data-motion^='page'] main {
+  view-transition-name: page;
+}
+
+:root[data-motion^='page'] .nav-pill {
+  view-transition-name: nav-pill;
+}
+
+/* When the month changes, its name and the lists slide together. */
+:root[data-motion^='month'] .month-name {
+  view-transition-name: month-name;
+}
+
+:root[data-motion^='month'] .month-lists {
+  view-transition-name: month-lists;
+}
+
+/* Each card has its own name in --card. The browser finds the same name in the
+   old and the new picture, and moves the card from one place to the other. */
+:root[data-motion='move'] .moving-card {
+  view-transition-name: var(--card);
+}
+
+::view-transition-group(*) {
+  animation-duration: 0.35s;
+}
+
+::view-transition-old(root) {
+  display: none;
+}
+
+::view-transition-new(root),
+::view-transition-group(root),
+::view-transition-group(page),
+::view-transition-group(month-name),
+::view-transition-group(month-lists) {
+  animation: none;
+}
+
+::view-transition-group(nav-pill) {
+  animation-duration: 0.25s;
+}
+
+/* --shift is the way the new content moves in: from the right or from the left. */
+:root[data-motion$='next'] {
+  --shift: 30px;
+}
+
+:root[data-motion$='previous'] {
+  --shift: -30px;
+}
+
+::view-transition-old(page),
+::view-transition-old(month-name),
+::view-transition-old(month-lists) {
+  animation: slide-out 0.25s ease-out both;
+}
+
+::view-transition-new(page),
+::view-transition-new(month-name),
+::view-transition-new(month-lists) {
+  animation: slide-from 0.25s ease-out both;
+}
+
+/* Going in: the old picture zooms into the door and the inside fades in over it.
+   Going out: the new picture starts very near the door and moves back. */
+:root[data-motion='enter']::view-transition-old(root) {
+  display: block;
+  animation: zoom-in 0.6s ease-in both;
+  transform-origin: var(--door-x) var(--door-y);
+}
+
+:root[data-motion='enter']::view-transition-new(root) {
+  animation: appear 0.25s 0.35s ease-out both;
+}
+
+:root[data-motion='leave']::view-transition-old(root) {
+  display: block;
+  animation: none;
+}
+
+:root[data-motion='leave']::view-transition-new(root) {
+  animation: zoom-out 0.6s ease-out both, appear 0.25s ease-out both;
+  transform-origin: var(--door-x) var(--door-y);
+}
+
+@keyframes zoom-in {
+  to { transform: scale(14); }
+}
+
+@keyframes zoom-out {
+  from { transform: scale(14); }
+}
+
+@keyframes appear {
+  from { opacity: 0; }
+}
+
+@keyframes slide-out {
+  to { opacity: 0; transform: translateX(calc(var(--shift) * -1)); }
+}
+
+@keyframes slide-from {
+  from { opacity: 0; transform: translateX(var(--shift)); }
+}
+
+/* Filter buttons (All, Occupied, Empty) and second buttons, like the arrows. */
+button[aria-pressed],
+button.secondary {
   transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s, background-color 0.2s, color 0.2s;
 }
 
-button[aria-pressed]:hover {
+button[aria-pressed]:hover,
+button.secondary:hover:not(:disabled) {
   transform: translateY(-3px);
   border-color: var(--color-success);
   box-shadow: 0 8px 18px -8px var(--color-success);
 }
 
 /* The selected filter keeps its own colour, so you can see which one is on. */
-button[aria-pressed='false']:hover {
+button[aria-pressed='false']:hover,
+button.secondary:hover:not(:disabled) {
   background-color: var(--color-success);
   color: var(--color-background);
 }
 
-button[aria-pressed]:active {
+button[aria-pressed]:active,
+button.secondary:active:not(:disabled) {
   transform: scale(0.96);
-}
-
-/* Text buttons: the line under the text moves down. */
-button.underline {
-  transition: color 0.2s, text-underline-offset 0.2s;
-}
-
-button.underline:hover {
-  text-underline-offset: 8px;
 }
 
 /* Some people turn off animations in their system settings. */
